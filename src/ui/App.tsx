@@ -11,6 +11,7 @@ import type { Difficulty } from '../bots/bot';
 import { LocalGame, type LocalSetup } from '../game/localGame';
 import { GameTable } from './GameTable';
 import { Rules } from './Rules';
+import { Credits } from './Credits';
 import { Avatar, avatarFor } from './art/Avatar';
 import { Icon, IconButton } from './art/Icon';
 import { AvatarMaker, SettingsPanel, TableBackdrop } from './Personalize';
@@ -272,6 +273,7 @@ export function App() {
             }}
           />
         </main>
+        <Credits />
       </div>
     );
   }

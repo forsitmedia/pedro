@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Card } from '../engine/types';
 import {
   ACCESSORIES,
@@ -16,7 +16,7 @@ import { Icon, type IconName } from './art/Icon';
 import { CardView } from './CardView';
 import { DECKS, MUSIC_STYLES, setPrefs, TABLES, usePrefs } from './prefs';
 import { setAvatar, useProfile } from './profile';
-import { LANGS, t } from '../i18n';
+import { LANGS, t, type Lang } from '../i18n';
 
 /** Applies the chosen table to the page and adds its scenery (aliens on the moon base…). */
 export function TableBackdrop() {
@@ -103,15 +103,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           </button>
         </header>
 
-        <h3 className="sheet-sub">{t('Language')}</h3>
-        <div className="pills lang-pills" role="radiogroup" aria-label={t('Language')}>
-          {LANGS.map((l) => (
-            <button key={l.id} role="radio" aria-checked={prefs.lang === l.id} className={prefs.lang === l.id ? 'on' : ''} lang={l.id} onClick={() => setPrefs({ lang: l.id })}>
-              {l.label}
-            </button>
-          ))}
-        </div>
-
+        <Row icon="globe" label={t('Language')}>
+          <LangPicker />
+        </Row>
         <Row icon={prefs.sound ? 'sound' : 'mute'} label={t('Sound effects')}>
           <Switch on={prefs.sound} onChange={(sound) => setPrefs({ sound })} label={t('Sound effects')} />
         </Row>
@@ -148,6 +142,52 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The language button: shows the current one, tap to open the list. */
+function LangPicker() {
+  const { lang } = usePrefs();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // Close on a tap outside or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const current = LANGS.find((l) => l.id === lang) ?? LANGS[0];
+  const pick = (id: Lang) => {
+    setPrefs({ lang: id });
+    setOpen(false);
+  };
+  return (
+    <div className={`lang-picker ${open ? 'is-open' : ''}`} ref={box}>
+      <button className="lang-current" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="lang-code">{current.id.toUpperCase()}</span>
+        {current.label}
+        <Icon name="chevron" size={14} className="lang-chevron" />
+      </button>
+      {open && (
+        <ul className="lang-list" role="listbox" aria-label={t('Language')}>
+          {LANGS.map((l) => (
+            <li key={l.id}>
+              <button role="option" aria-selected={l.id === lang} className={l.id === lang ? 'on' : ''} lang={l.id} onClick={() => pick(l.id)}>
+                <span className="lang-code">{l.id.toUpperCase()}</span>
+                {l.label}
+                {l.id === lang && <Icon name="check" size={16} className="lang-check" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

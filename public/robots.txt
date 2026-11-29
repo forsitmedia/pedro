@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://pedro.forsitmedia-e93.workers.dev/sitemap.xml

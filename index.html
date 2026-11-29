@@ -4,11 +4,51 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f3d2e" />
-    <title>Pedro</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>" />
+    <title>Pedro – the Argentinian memory card game, free online</title>
+    <meta name="description" content="Play Pedro, the Argentinian memory card game, free in your browser. Keep the lowest total in your face-down cards – if you can remember them. Play online with friends or against the computer. No download, no sign-up." />
+    <link rel="canonical" href="https://pedro.forsitmedia-e93.workers.dev/" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Link previews (WhatsApp, Telegram, Facebook, X, Discord…) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pedro" />
+    <meta property="og:title" content="Pedro – the Argentinian memory card game" />
+    <meta property="og:description" content="Remember your cards, keep the lowest total, call Pedro. Play free online with friends or against the computer." />
+    <meta property="og:url" content="https://pedro.forsitmedia-e93.workers.dev/" />
+    <meta property="og:image" content="https://pedro.forsitmedia-e93.workers.dev/share-pedro.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Pedro",
+        "description": "Pedro is an Argentinian memory card game: keep the lowest total in your face-down cards. Play free online with friends or against the computer.",
+        "url": "https://pedro.forsitmedia-e93.workers.dev/",
+        "genre": ["Card game", "Memory game"],
+        "gamePlatform": "Web browser",
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "applicationCategory": "Game",
+        "operatingSystem": "Any",
+        "inLanguage": ["en", "es", "it", "fr", "de", "pt"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown to search engines and before the game loads; React replaces it. -->
+      <main style="font-family: system-ui, sans-serif; color: #f4efe3; background: #0f3d2e; min-height: 100vh; padding: 2rem; box-sizing: border-box;">
+        <h1>Pedro 🃏 – the Argentinian memory card game</h1>
+        <p>Keep the lowest total in your face-down cards – if you can remember them. Peek, swap, throw doubles, use the powers of the high cards, and call <strong>Pedro</strong> when you think you're lowest.</p>
+        <p>Play free in your browser: online with friends through an invite link, against strangers, or against the computer. No download, no sign-up. Available in English, Español, Italiano, Français, Deutsch and Português.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

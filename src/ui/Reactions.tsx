@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { en } from '../i18n/mark';
 import { REACTIONS, type Reaction } from '../online/protocol';
 import { Avatar, ReactionFace } from './art/Avatar';
+import { Icon } from './art/Icon';
+import { setPrefs, usePrefs } from './prefs';
 import { t } from '../i18n';
 
 export const REACTION_LABEL: Record<Reaction, string> = {
@@ -17,8 +19,9 @@ const NAMES: Record<Reaction, string> = { laugh: en('Laugh'), cry: en('Cry'), an
 export const REACTION_MS = 2600;
 const COOLDOWN_MS = 1600;
 
-/** The four reaction buttons on the left side of the table. */
+/** The four reaction buttons on the left side of the table, with a switch to turn reactions off. */
 export function ReactionBar({ onReact }: { onReact: (r: Reaction) => void }) {
+  const off = usePrefs().reactionsOff;
   const [cooling, setCooling] = useState(false);
   // On a phone the faces hide behind one button so they never cover the cards.
   const [open, setOpen] = useState(false);
@@ -28,17 +31,27 @@ export function ReactionBar({ onReact }: { onReact: (r: Reaction) => void }) {
     return () => clearTimeout(t);
   }, [cooling]);
   return (
-    <div className={`reaction-bar ${cooling ? 'is-cooling' : ''} ${open ? 'is-open' : ''}`} role="group" aria-label={t('Reactions')}>
+    <div className={`reaction-bar ${cooling ? 'is-cooling' : ''} ${open ? 'is-open' : ''} ${off ? 'is-off' : ''}`} role="group" aria-label={t('Reactions')}>
       <button className="reaction-toggle" aria-label={open ? t('Close reactions') : t('Reactions')} aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? '×' : <ReactionFace mood="laugh" size="100%" />}
+      </button>
+      <button
+        className={`reaction-switch ${off ? 'is-off' : ''}`}
+        title={off ? t('Turn reactions on') : t('Turn reactions off')}
+        aria-label={off ? t('Turn reactions on') : t('Turn reactions off')}
+        aria-pressed={off}
+        onClick={() => setPrefs({ reactionsOff: !off })}
+      >
+        <Icon name={off ? 'check' : 'close'} size="60%" />
       </button>
       {REACTIONS.map((r) => (
         <button
           key={r}
           className={`reaction-btn reaction-btn--${r}`}
-          disabled={cooling}
+          disabled={cooling || off}
           title={t(NAMES[r])}
           aria-label={t(NAMES[r])}
+          tabIndex={off ? -1 : undefined}
           onClick={() => {
             onReact(r);
             setCooling(true);

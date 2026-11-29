@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { GameConnection } from '../game/connection';
 import { CHAT_MAX_CHARS, type ChatLine } from '../online/protocol';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
+import { Icon } from './art/Icon';
 
 /** How long a new line stays as a bubble over the sender's seat. */
 export const BUBBLE_MS = 4500;
@@ -17,7 +18,21 @@ export function useChat(game: GameConnection): ChatLine[] {
 }
 
 /** Messages and the box to write one. */
-export function ChatPanel({ game, meId, autoFocus }: { game: GameConnection; meId: string; autoFocus?: boolean }) {
+/** "Mateo, Valentina and Camila" in the player's language. */
+const listNames = (names: string[]) => {
+  try {
+    return new Intl.ListFormat(getLang(), { type: 'conjunction' }).format(names);
+  } catch {
+    return names.join(', ');
+  }
+};
+
+/**
+ * Messages and the box to write one.
+ * `bots`: names of the computer players at the table — a note at the top says they don't read the chat.
+ * `onlyBots`: nobody else at the table is a person, so no "say hi" invitation.
+ */
+export function ChatPanel({ game, meId, autoFocus, bots = [], onlyBots = false }: { game: GameConnection; meId: string; autoFocus?: boolean; bots?: string[]; onlyBots?: boolean }) {
   const lines = useChat(game);
   const [text, setText] = useState('');
   const list = useRef<HTMLOListElement>(null);
@@ -51,7 +66,17 @@ export function ChatPanel({ game, meId, autoFocus }: { game: GameConnection; meI
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
         }}
       >
-        {lines.length === 0 && <li className="chat-empty muted small">{t('Say hi to the table! Keep it friendly — insults get starred out.')}</li>}
+        {bots.length > 0 && (
+          <li className="chat-bots">
+            <Icon name="robot" size={16} />
+            <span>
+              {bots.length === 1
+                ? t("{name} is a computer player and doesn't read the chat.", { name: bots[0] })
+                : t("{names} are computer players and don't read the chat.", { names: listNames(bots) })}
+            </span>
+          </li>
+        )}
+        {lines.length === 0 && !onlyBots && <li className="chat-empty muted small">{t('Say hi to the table! Keep it friendly — insults get starred out.')}</li>}
         {lines.map((l) => (
           <li key={l.id} className={l.seatId === meId ? 'is-me' : ''}>
             <b>{l.seatId === meId ? t('You') : l.name}</b> {l.text}
