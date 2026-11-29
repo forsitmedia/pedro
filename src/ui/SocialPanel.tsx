@@ -5,6 +5,7 @@ import { POINTS, type BoardRow, type FriendInfo, type PlayerCard, type Visibilit
 import { Avatar, avatarFor } from './art/Avatar';
 import { Icon } from './art/Icon';
 import { LevelChip, PlayerSheet } from './PlayerSheet';
+import { rich, t, tServer } from '../i18n';
 
 interface Props {
   /** Sit at a friend's table (private tables come with their key). */
@@ -26,19 +27,22 @@ export function SocialPanel({ onJoin, onInvite, ready, onNeedName }: Props) {
     <section className="panel social-panel">
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'friends'} className={tab === 'friends' ? 'on' : ''} onClick={() => setTab('friends')}>
-          <Icon name="users" size={18} /> Friends
+          <Icon name="users" size={18} /> {t('Friends')}
           {requests > 0 && <span className="tab-badge">{requests}</span>}
         </button>
         <button role="tab" aria-selected={tab === 'ranking'} className={tab === 'ranking' ? 'on' : ''} onClick={() => setTab('ranking')}>
-          <Icon name="trophy" size={18} /> This week
+          <Icon name="trophy" size={18} /> {t('This week')}
         </button>
       </div>
       {!ready ? (
         <p className="muted small social-empty">
-          <button className="link" onClick={onNeedName}>
-            Pick a name
-          </button>{' '}
-          to add friends and enter the ranking.
+          {rich('<pick>Pick a name</pick> to add friends and enter the ranking.', null, {
+            pick: (c) => (
+              <button className="link" onClick={onNeedName}>
+                {c}
+              </button>
+            ),
+          })}
         </p>
       ) : tab === 'friends' ? (
         <Friends onJoin={onJoin} onInvite={onInvite} notice={notice} onOpenPlayer={setOpenId} />
@@ -83,19 +87,19 @@ function Friends({
 
   useEffect(() => {
     if (!notice) return;
-    setShownNotice(notice.text);
-    const t = setTimeout(() => setShownNotice(null), 4000);
-    return () => clearTimeout(t);
+    setShownNotice(tServer(notice.text));
+    const tm = setTimeout(() => setShownNotice(null), 4000);
+    return () => clearTimeout(tm);
   }, [notice?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Search as you type (a moment after the last key).
   useEffect(() => {
     if (q.trim().length < 2) return;
-    const t = setTimeout(() => searchPlayers(q.trim()), 250);
-    return () => clearTimeout(t);
+    const tm = setTimeout(() => searchPlayers(q.trim()), 250);
+    return () => clearTimeout(tm);
   }, [q]);
 
-  if (!me) return <p className="muted small social-empty">Connecting…</p>;
+  if (!me) return <p className="muted small social-empty">{t('Connecting…')}</p>;
 
   const friendIds = new Set(me.friends.map((f) => f.id));
   const sentIds = new Set(me.sent.map((f) => f.id));
@@ -113,12 +117,12 @@ function Friends({
         <input
           value={q}
           maxLength={16}
-          placeholder="Find players by name"
+          placeholder={t('Find players by name')}
           onChange={(e) => setQ(e.target.value)}
-          aria-label="Find players by name"
+          aria-label={t('Find players by name')}
         />
         {q && (
-          <button className="mini-btn mini-btn--ghost" onClick={() => setQ('')} aria-label="Clear">
+          <button className="mini-btn mini-btn--ghost" onClick={() => setQ('')} aria-label={t('Clear')}>
             <Icon name="close" size={14} />
           </button>
         )}
@@ -128,22 +132,22 @@ function Friends({
 
       {searching && (
         <>
-          <h4 className="social-title">Players called “{q.trim()}”</h4>
+          <h4 className="social-title">{t('Players called “{q}”', { q: q.trim() })}</h4>
           {!results ? (
-            <p className="muted small social-empty">Searching…</p>
+            <p className="muted small social-empty">{t('Searching…')}</p>
           ) : results.length === 0 ? (
-            <p className="muted small social-empty">Nobody with that name yet. They need to open Pedro once with their name.</p>
+            <p className="muted small social-empty">{t('Nobody with that name yet. They need to open Pedro once with their name.')}</p>
           ) : (
             <ul className="people">
               {results.map((p) => (
                 <Person key={p.id} p={p}>
                   {friendIds.has(p.id) ? (
-                    <span className="table-tag">Friends</span>
+                    <span className="table-tag">{t('Friends')}</span>
                   ) : sentIds.has(p.id) ? (
-                    <span className="table-tag">Asked</span>
+                    <span className="table-tag">{t('Asked')}</span>
                   ) : (
                     <button className="btn btn--small btn--primary" onClick={() => addFriend(p.id)}>
-                      <Icon name="plus" size={14} /> {askedMe.has(p.id) ? 'Accept' : 'Add'}
+                      <Icon name="plus" size={14} /> {askedMe.has(p.id) ? t('Accept') : t('Add')}
                     </button>
                   )}
                 </Person>
@@ -157,14 +161,14 @@ function Friends({
         <>
           {me.requests.length > 0 && (
             <>
-              <h4 className="social-title">Want to be your friend</h4>
+              <h4 className="social-title">{t('Want to be your friend')}</h4>
               <ul className="people">
                 {me.requests.map((p) => (
                   <Person key={p.id} p={p}>
-                    <button className="mini-btn mini-btn--yes" onClick={() => answerFriend(p.id, true)} aria-label={`Accept ${p.name}`}>
+                    <button className="mini-btn mini-btn--yes" onClick={() => answerFriend(p.id, true)} aria-label={t('Accept {name}', { name: p.name })}>
                       <Icon name="check" size={16} />
                     </button>
-                    <button className="mini-btn" onClick={() => answerFriend(p.id, false)} aria-label={`Decline ${p.name}`}>
+                    <button className="mini-btn" onClick={() => answerFriend(p.id, false)} aria-label={t('Decline {name}', { name: p.name })}>
                       <Icon name="close" size={16} />
                     </button>
                   </Person>
@@ -174,10 +178,10 @@ function Friends({
           )}
 
           <h4 className="social-title">
-            Friends {me.friends.length > 0 && <span className="muted">· {me.friends.filter((f) => f.status !== 'offline').length} online</span>}
+            {t('Friends')} {me.friends.length > 0 && <span className="muted">· {t('{n} online', { n: me.friends.filter((f) => f.status !== 'offline').length })}</span>}
           </h4>
           {me.friends.length === 0 ? (
-            <p className="muted small social-empty">Search your friends by name above, or add people you played with.</p>
+            <p className="muted small social-empty">{t('Search your friends by name above, or add people you played with.')}</p>
           ) : (
             <ul className="people">
               {me.friends.map((f) => (
@@ -188,11 +192,11 @@ function Friends({
 
           {me.sent.length > 0 && (
             <>
-              <h4 className="social-title">Waiting for an answer</h4>
+              <h4 className="social-title">{t('Waiting for an answer')}</h4>
               <ul className="people">
                 {me.sent.map((p) => (
-                  <Person key={p.id} p={p} sub="Request sent">
-                    <button className="mini-btn mini-btn--ghost" onClick={() => removeFriend(p.id)} title="Cancel request" aria-label={`Cancel request to ${p.name}`}>
+                  <Person key={p.id} p={p} sub={t('Request sent')}>
+                    <button className="mini-btn mini-btn--ghost" onClick={() => removeFriend(p.id)} title={t('Cancel request')} aria-label={t('Cancel request to {name}', { name: p.name })}>
                       <Icon name="close" size={14} />
                     </button>
                   </Person>
@@ -203,14 +207,14 @@ function Friends({
 
           {me.recent.length > 0 && (
             <>
-              <h4 className="social-title">Played with recently</h4>
+              <h4 className="social-title">{t('Played with recently')}</h4>
               <ul className="people">
                 {me.recent.map((p) => {
                   const live = onlineById.get(p.id);
                   return (
                     <Person key={p.id} p={p} status={live?.status} sub={live ? statusText(live.status) : undefined} onOpen={() => onOpenPlayer(p.id)}>
                       {live && live.status !== 'playing' && <InviteButton name={p.name} onClick={() => onInvite(p.id)} />}
-                      <button className="mini-btn mini-btn--yes" onClick={() => addFriend(p.id)} aria-label={`Add ${p.name} as a friend`}>
+                      <button className="mini-btn mini-btn--yes" onClick={() => addFriend(p.id)} aria-label={t('Add {name} as a friend', { name: p.name })}>
                         <Icon name="plus" size={16} />
                       </button>
                     </Person>
@@ -223,13 +227,13 @@ function Friends({
           {onlineStrangers.length > 0 && (
             <>
               <h4 className="social-title">
-                Online now <span className="muted">· real players</span>
+                {t('Online now')} <span className="muted">· {t('real players')}</span>
               </h4>
               <ul className="people">
                 {onlineStrangers.map((p) => (
                   <Person key={p.id} p={p} status={p.status} sub={statusText(p.status)} onOpen={() => onOpenPlayer(p.id)}>
                     {p.status !== 'playing' && <InviteButton name={p.name} onClick={() => onInvite(p.id)} />}
-                    <button className="mini-btn mini-btn--yes" onClick={() => addFriend(p.id)} aria-label={`Add ${p.name} as a friend`}>
+                    <button className="mini-btn mini-btn--yes" onClick={() => addFriend(p.id)} aria-label={t('Add {name} as a friend', { name: p.name })}>
                       <Icon name="plus" size={16} />
                     </button>
                   </Person>
@@ -253,23 +257,23 @@ function InviteLink({ me }: { me: MeInfo }) {
     const touch = matchMedia('(hover: none)').matches;
     if (touch && navigator.share) {
       try {
-        await navigator.share({ title: 'Pedro', text: "Let's be friends on Pedro 🃏", url: link });
+        await navigator.share({ title: 'Pedro', text: t("Let's be friends on Pedro 🃏"), url: link });
         return;
       } catch {
         /* cancelled: fall back to copying */
       }
     }
     try {
-      await navigator.clipboard.writeText(`Let's be friends on Pedro 🃏 ${link}`);
+      await navigator.clipboard.writeText(`${t("Let's be friends on Pedro 🃏")} ${link}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      prompt('Copy your friendship link:', link);
+      prompt(t('Copy your friendship link:'), link);
     }
   };
   return (
     <button className={`btn btn--share ${copied ? 'is-copied' : ''}`} onClick={share}>
-      <Icon name={copied ? 'check' : 'link'} size={18} /> {copied ? 'Link copied — paste it in a chat' : 'Share friendship link'}
+      <Icon name={copied ? 'check' : 'link'} size={18} /> {copied ? t('Link copied — paste it in a chat') : t('Share friendship link')}
     </button>
   );
 }
@@ -305,7 +309,7 @@ function Person({
   return (
     <li className={`person ${onOpen ? 'is-tappable' : ''}`}>
       {onOpen ? (
-        <button className="person-open" onClick={onOpen} aria-label={`See ${p.name}'s profile`}>
+        <button className="person-open" onClick={onOpen} aria-label={t("See {name}'s profile", { name: p.name })}>
           {body}
         </button>
       ) : (
@@ -318,19 +322,21 @@ function Person({
 
 function statusText(status: FriendInfo['status'], round?: number) {
   return status === 'playing'
-    ? `Playing${round ? ` · round ${round}` : ''}`
+    ? round
+      ? t('Playing · round {n}', { n: round })
+      : t('Playing')
     : status === 'waiting'
-      ? 'At a table, waiting'
+      ? t('At a table, waiting')
       : status === 'online'
-        ? 'Online'
-        : 'Offline';
+        ? t('Online')
+        : t('Offline');
 }
 
 /** Ask someone online to come and play (opens a table for you both). */
 function InviteButton({ name, onClick }: { name: string; onClick: () => void }) {
   return (
-    <button className="btn btn--small btn--invite" onClick={onClick} title={`Invite ${name} to play`} aria-label={`Invite ${name} to play`}>
-      Invite
+    <button className="btn btn--small btn--invite" onClick={onClick} title={t('Invite {name} to play', { name })} aria-label={t('Invite {name} to play', { name })}>
+      {t('Invite')}
     </button>
   );
 }
@@ -342,7 +348,7 @@ function FriendRow({ f, onJoin, onInvite, onOpen }: { f: FriendInfo; onJoin: Pro
     <Person p={f} status={f.status} sub={sub} onOpen={onOpen}>
       {canJoin ? (
         <button className="btn btn--small btn--primary" onClick={() => onJoin(f.table!.code, f.table!.visibility, f.table!.key)}>
-          Join
+          {t('Join')}
         </button>
       ) : f.status === 'online' ? (
         <InviteButton name={f.name} onClick={() => onInvite(f.id)} />
@@ -359,7 +365,7 @@ function timeLeft(ends: number): string {
   const ms = Math.max(0, ends - Date.now());
   const d = Math.floor(ms / 86_400_000);
   const h = Math.floor((ms % 86_400_000) / 3_600_000);
-  return d > 0 ? `${d}d ${h}h` : `${h}h ${Math.floor((ms % 3_600_000) / 60_000)}m`;
+  return d > 0 ? t('{d}d {h}h', { d, h }) : t('{h}h {m}m', { h, m: Math.floor((ms % 3_600_000) / 60_000) });
 }
 
 function Ranking({
@@ -374,43 +380,33 @@ function Ranking({
   myWeek?: { rank: number | null; points: number; wins: number; games: number };
 }) {
   const [help, setHelp] = useState(false);
-  if (!board) return <p className="muted small social-empty">Loading the ranking…</p>;
+  if (!board) return <p className="muted small social-empty">{t('Loading the ranking…')}</p>;
   const inTop = board.top.some((r) => r.id === myId);
   const toGo = Math.max(0, POINTS.minGames - (myWeek?.games ?? 0));
   return (
     <div className="ranking">
       <div className="ranking-head">
-        <span className="muted small">Resets in {timeLeft(board.ends)}</span>
+        <span className="muted small">{t('Resets in {time}', { time: timeLeft(board.ends) })}</span>
         <button className="link small" onClick={() => setHelp(!help)}>
-          {help ? 'Close' : 'How points work'}
+          {help ? t('Close') : t('How points work')}
         </button>
       </div>
       {help && (
         <ul className="points-help small">
-          <li>
-            <b>+{POINTS.play}</b> every online game you finish
-          </li>
-          <li>
-            <b>+{POINTS.beat}</b> for each player who ends above you
-          </li>
-          <li>
-            <b>+{POINTS.win}</b> for winning (lowest total)
-          </li>
-          <li>
-            <b>up to +{POINTS.marginMax}</b> for ending far below the table's average
-          </li>
-          <li>
-            Points add up all week. You enter the chart after {POINTS.minGames} games. Only games between people count, never against the computer.
-          </li>
+          <li>{rich('<b>+{n}</b> every online game you finish', { n: POINTS.play })}</li>
+          <li>{rich('<b>+{n}</b> for each player who ends above you', { n: POINTS.beat })}</li>
+          <li>{rich('<b>+{n}</b> for winning (lowest total)', { n: POINTS.win })}</li>
+          <li>{rich("<b>up to +{n}</b> for ending far below the table's average", { n: POINTS.marginMax })}</li>
+          <li>{t('Points add up all week. You enter the chart after {n} games. Only games between people count, never against the computer.', { n: POINTS.minGames })}</li>
         </ul>
       )}
       {board.lastChampion && (
         <p className="last-champ small">
-          <Icon name="crown" size={16} /> Last week: <b>{board.lastChampion.name}</b> · {board.lastChampion.points} pts
+          <Icon name="crown" size={16} /> {rich('Last week: <name/> · {n} pts', { n: board.lastChampion.points }, { name: () => <b>{board.lastChampion!.name}</b> })}
         </p>
       )}
       {board.top.length === 0 ? (
-        <p className="muted small social-empty">Nobody is ranked yet this week. Play {POINTS.minGames} online games with people to be first!</p>
+        <p className="muted small social-empty">{t('Nobody is ranked yet this week. Play {n} online games with people to be first!', { n: POINTS.minGames })}</p>
       ) : (
         <ol className="board">
           {board.top.map((r, i) => (
@@ -421,12 +417,11 @@ function Ranking({
       {myWeek && !inTop && (
         <div className="board-me">
           {myWeek.rank ? (
-            <span>
-              You're <b>#{myWeek.rank}</b> with <b>{myWeek.points}</b> pts
-            </span>
+            <span>{rich("You're <b>#{rank}</b> with <b>{n}</b> pts", { rank: myWeek.rank, n: myWeek.points })}</span>
           ) : (
             <span>
-              {myWeek.games} game{myWeek.games === 1 ? '' : 's'} this week · play <b>{toGo}</b> more to enter the chart
+              {myWeek.games === 1 ? t('1 game this week') : t('{n} games this week', { n: myWeek.games })} ·{' '}
+              {rich('play <b>{n}</b> more to enter the chart', { n: toGo })}
             </span>
           )}
         </div>
@@ -446,7 +441,7 @@ function BoardLine({ r, rank, me, onOpen }: { r: BoardRow; rank: number; me: boo
           {r.name} <LevelChip level={r.level} />
         </b>
         <small className="muted">
-          {r.wins}W · {r.games} games
+          {t('{w}W · {n} games', { w: r.wins, n: r.games })}
         </small>
       </span>
       <span className="board-pts">{r.points}</span>

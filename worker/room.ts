@@ -1,9 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
+import { en } from '../src/i18n/mark';
 import { viewFor } from '../src/engine/view';
 import type { Action } from '../src/engine/types';
 import { BOT_NAMES, GameRunner, type RunnerSnapshot } from '../src/game/runner';
 import type { PedroLobby } from './lobby';
-import { cleanName } from '../src/online/names';
+import { censor, cleanName } from '../src/online/names';
 import {
   DEFAULT_SETTINGS,
   MAX_SEATS,
@@ -11,6 +12,8 @@ import {
   QUICK_WAIT_MS,
   PLAYER_ID_RE,
   REACTIONS,
+  CHAT_MAX_CHARS,
+  type ChatLine,
   type ClientMsg,
   type GameReport,
   type JoinRequest,
@@ -33,6 +36,11 @@ const MAX_CONNECTIONS = 16;
 const LOBBY_GRACE_MS = 20_000;
 /** Most people waiting at a private table's door at once. */
 const MAX_KNOCKS = 6;
+/** Chat lines kept for people who join or reconnect. */
+const CHAT_KEEP = 40;
+/** At most CHAT_BURST lines per CHAT_WINDOW_MS per player. */
+const CHAT_BURST = 5;
+const CHAT_WINDOW_MS = 10_000;
 
 interface Seat {
   id: string;
@@ -60,6 +68,8 @@ interface SavedRoom {
   gameKey: string;
   lastRound: number;
   game: RunnerSnapshot | null;
+  chat?: ChatLine[];
+  chatSeq?: number;
   savedAt: number;
 }
 
@@ -99,6 +109,9 @@ export class PedroRoom extends DurableObject<Env> {
   /** This game's results were already sent to the ranking. */
   private reported = false;
   private lastReact = new Map<string, number>();
+  private chat: ChatLine[] = [];
+  private chatSeq = 0;
+  private chatTimes = new Map<string, number[]>();
   private gameKey = '';
   private lastRound = 0;
   private knockSeq = 0;
@@ -137,6 +150,8 @@ export class PedroRoom extends DurableObject<Env> {
     this.reported = saved.reported;
     this.gameKey = saved.gameKey;
     this.lastRound = saved.lastRound;
+    this.chat = saved.chat ?? [];
+    this.chatSeq = saved.chatSeq ?? 0;
     if (saved.game) this.makeRunner(saved.game);
     if (!this.idleTimer) this.idleTimer = setInterval(() => this.checkIdle(), 60_000);
     // Still in the waiting room: people who don't come back are taken off the list.
@@ -176,6 +191,8 @@ export class PedroRoom extends DurableObject<Env> {
       gameKey: this.gameKey,
       lastRound: this.lastRound,
       game: this.runner?.snapshot() ?? null,
+      chat: this.chat,
+      chatSeq: this.chatSeq,
       savedAt: Date.now(),
     };
     try {
@@ -210,19 +227,19 @@ export class PedroRoom extends DurableObject<Env> {
     const now = Date.now();
     conn.times = conn.times.filter((t) => now - t < RATE_WINDOW_MS);
     conn.times.push(now);
-    if (conn.times.length > RATE_MAX) return this.kick(ws, 'Too many messages — slow down.');
-    if (typeof data !== 'string' || data.length > MAX_MSG_CHARS) return this.kick(ws, 'Message too large.');
+    if (conn.times.length > RATE_MAX) return this.kick(ws, en('Too many messages — slow down.'));
+    if (typeof data !== 'string' || data.length > MAX_MSG_CHARS) return this.kick(ws, en('Message too large.'));
     let msg: ClientMsg;
     try {
       msg = JSON.parse(data);
     } catch {
-      return this.kick(ws, 'Bad message.');
+      return this.kick(ws, en('Bad message.'));
     }
     this.touch();
 
     if (msg.t === 'hello') return this.hello(ws, conn, msg);
     const seat = this.seats.find((s) => s.id === conn.seatId);
-    if (!seat) return this.send(ws, { t: 'error', message: 'Join the room first.' });
+    if (!seat) return this.send(ws, { t: 'error', message: en('Join the room first.') });
 
     switch (msg.t) {
       case 'settings':
@@ -236,7 +253,7 @@ export class PedroRoom extends DurableObject<Env> {
         void this.lobby()
           .requestFriend(seat.pid, seat.psecret, target.pid)
           .then((message) => this.send(ws, { t: 'info', message }))
-          .catch(() => this.send(ws, { t: 'error', message: "Couldn't send the friend request — try again." }));
+          .catch(() => this.send(ws, { t: 'error', message: en("Couldn't send the friend request — try again.") }));
         return;
       }
       case 'react': {
@@ -247,6 +264,8 @@ export class PedroRoom extends DurableObject<Env> {
         for (const [other, c] of this.conns) if (c.seatId && c.seatId !== seat.id) this.send(other, { t: 'react', seatId: seat.id, r: msg.r });
         return;
       }
+      case 'chat':
+        return this.say(ws, seat, msg.text);
       case 'admit':
         if (seat.id !== this.hostId) return;
         return this.admit(String(msg.id), !!msg.ok);
@@ -265,13 +284,13 @@ export class PedroRoom extends DurableObject<Env> {
 
   private hello(ws: WebSocket, conn: Conn, msg: Extract<ClientMsg, { t: 'hello' }>) {
     const token = typeof msg.token === 'string' ? msg.token.slice(0, 64) : '';
-    if (!token) return this.kick(ws, 'Missing player token.');
+    if (!token) return this.kick(ws, en('Missing player token.'));
     const avatar = cleanAvatar(msg.avatar);
     const pid = typeof msg.pid === 'string' && PLAYER_ID_RE.test(msg.pid) ? msg.pid : undefined;
     const psecret = pid && typeof msg.psecret === 'string' ? msg.psecret.slice(0, 64) : undefined;
     let seat = this.seats.find((s) => s.token === token);
     if (!seat) {
-      if (this.runner) return this.kick(ws, 'This game has already started. Ask the host to start a new one.');
+      if (this.runner) return this.kick(ws, en('This game has already started. Ask the host to start a new one.'));
       const key = typeof msg.key === 'string' ? msg.key.slice(0, 32) : '';
       if (!this.opened || this.seats.length === 0) {
         // First one in: they open the table and decide who can join.
@@ -283,7 +302,7 @@ export class PedroRoom extends DurableObject<Env> {
         return this.knock(ws, token, cleanName(msg.name), avatar, pid, psecret);
       }
       if (this.seats.length >= (this.visibility === 'quick' ? QUICK_SEATS : MAX_SEATS)) {
-        return this.kick(ws, `This table is full. Try another one!`);
+        return this.kick(ws, en(`This table is full. Try another one!`));
       }
       seat = this.addSeat(token, msg.name, avatar);
     }
@@ -294,7 +313,30 @@ export class PedroRoom extends DurableObject<Env> {
     this.broadcastRoom();
     this.runner?.poke();
     if (this.runner) this.sendState(ws, seat.id);
+    if (this.chat.length) this.send(ws, { t: 'chat', lines: this.chat });
     this.maybeQuickStart();
+  }
+
+  /* ───────────── table chat ───────────── */
+
+  private say(ws: WebSocket, seat: Seat, raw: unknown) {
+    if (typeof raw !== 'string') return;
+    // No control characters or invisible tricks, one line, not too long.
+    const text = raw
+      .replace(/[\u0000-\u001f\u007f\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, CHAT_MAX_CHARS);
+    if (!text) return;
+    const now = Date.now();
+    const times = (this.chatTimes.get(seat.id) ?? []).filter((t) => now - t < CHAT_WINDOW_MS);
+    if (times.length >= CHAT_BURST) return this.send(ws, { t: 'error', message: en('Easy on the chat — wait a few seconds.') });
+    times.push(now);
+    this.chatTimes.set(seat.id, times);
+    const line: ChatLine = { id: ++this.chatSeq, seatId: seat.id, name: seat.name, text: censor(text), at: now };
+    this.chat = [...this.chat.slice(-(CHAT_KEEP - 1)), line];
+    for (const [other, c] of this.conns) if (c.seatId) this.send(other, { t: 'chat', lines: [line] });
+    this.scheduleSave();
   }
 
   private addSeat(token: string, name: unknown, avatar?: string): Seat {
@@ -309,7 +351,7 @@ export class PedroRoom extends DurableObject<Env> {
 
   private knock(ws: WebSocket, token: string, name: string, avatar?: string, pid?: string, psecret?: string) {
     for (const [id, k] of this.knocks) if (k.token === token) this.knocks.delete(id); // asking again
-    if (this.knocks.size >= MAX_KNOCKS) return this.kick(ws, 'Too many people are asking to join this table right now.');
+    if (this.knocks.size >= MAX_KNOCKS) return this.kick(ws, en('Too many people are asking to join this table right now.'));
     const id = `k${++this.knockSeq}`;
     this.knocks.set(id, { req: { id, name, avatar }, token, ws, pid, psecret });
     this.send(ws, { t: 'knocking' });
@@ -323,15 +365,15 @@ export class PedroRoom extends DurableObject<Env> {
     const conn = this.conns.get(k.ws);
     if (!conn) return this.broadcastRoom();
     if (!ok) {
-      this.kick(k.ws, 'The host said no this time. Try another table!');
+      this.kick(k.ws, en('The host said no this time. Try another table!'));
       return this.broadcastRoom();
     }
     if (this.runner) {
-      this.kick(k.ws, 'The game started before you got in. Try another table!');
+      this.kick(k.ws, en('The game started before you got in. Try another table!'));
       return this.broadcastRoom();
     }
     if (this.seats.length >= MAX_SEATS) {
-      this.kick(k.ws, 'This table is full now. Try another one!');
+      this.kick(k.ws, en('This table is full now. Try another one!'));
       return this.broadcastRoom();
     }
     const seat = this.addSeat(k.token, k.req.name, k.req.avatar);
@@ -363,11 +405,11 @@ export class PedroRoom extends DurableObject<Env> {
   }
 
   private start(ws: WebSocket, seat: Seat) {
-    if (seat.id !== this.hostId) return this.send(ws, { t: 'error', message: 'Only the host can start the game.' });
+    if (seat.id !== this.hostId) return this.send(ws, { t: 'error', message: en('Only the host can start the game.') });
     if (this.runner) return;
     const settings = cleanSettings(this.settings, this.seats.length);
     if (this.visibility !== 'quick' && this.seats.length + settings.bots < 2) {
-      return this.send(ws, { t: 'error', message: 'You need at least 2 players — invite a friend or add a computer player.' });
+      return this.send(ws, { t: 'error', message: en('You need at least 2 players — invite a friend or add a computer player.') });
     }
     this.startGame();
   }
@@ -384,7 +426,7 @@ export class PedroRoom extends DurableObject<Env> {
     }
     const settings = cleanSettings(this.settings, this.seats.length);
     // People still waiting at the door won't get in now.
-    for (const k of this.knocks.values()) this.kick(k.ws, 'The game started before you got in. Try another table!');
+    for (const k of this.knocks.values()) this.kick(k.ws, en('The game started before you got in. Try another table!'));
     this.knocks.clear();
     const taken = new Set(this.seats.map((s) => s.name));
     const names = BOT_NAMES.filter((n) => !taken.has(n)).sort(() => Math.random() - 0.5);
@@ -630,7 +672,7 @@ export class PedroRoom extends DurableObject<Env> {
   private checkIdle() {
     // Once a minute: remind the lobby this table is still here.
     if (Date.now() - this.lastActivity < IDLE_MS) return this.scheduleReport();
-    for (const ws of [...this.conns.keys()]) this.kick(ws, 'This room was closed after 30 minutes without activity.');
+    for (const ws of [...this.conns.keys()]) this.kick(ws, en('This room was closed after 30 minutes without activity.'));
     this.runner?.destroy();
     this.runner = null;
     this.seats = [];

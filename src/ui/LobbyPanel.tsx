@@ -4,6 +4,7 @@ import { MAX_SEATS, QUICK_SEATS, type TableListing, type Visibility } from '../o
 import { Avatar, avatarFor } from './art/Avatar';
 import { Icon } from './art/Icon';
 import { VisibilityPicker } from './VisibilityPicker';
+import { t, tServer } from '../i18n';
 
 interface Props {
   /** Open a table: `create` = sit down straight away. */
@@ -29,7 +30,7 @@ export function LobbyPanel({ onOpen, onCreate, ready, onNeedName }: Props) {
     try {
       onOpen(await findQuickMatch(), 'quick');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong — try again.');
+      setError(e instanceof Error ? tServer(e.message) : t('Something went wrong — try again.'));
     } finally {
       setFinding(false);
     }
@@ -40,11 +41,11 @@ export function LobbyPanel({ onOpen, onCreate, ready, onNeedName }: Props) {
   return (
     <section className="panel online-panel">
       <div className="online-head">
-        <h2>Play online</h2>
+        <h2>{t('Play online')}</h2>
         <span className={`live ${lobby ? 'is-on' : ''}`}>
           <span className="live-dot" />
-          {lobby ? `${lobby.online} online` : 'connecting…'}
-          {lobby && lobby.playing > 0 && <span className="muted"> · {lobby.playing} at tables</span>}
+          {lobby ? t('{n} online', { n: lobby.online }) : t('connecting…')}
+          {lobby && lobby.playing > 0 && <span className="muted"> · {t('{n} at tables', { n: lobby.playing })}</span>}
         </span>
       </div>
 
@@ -55,12 +56,12 @@ export function LobbyPanel({ onOpen, onCreate, ready, onNeedName }: Props) {
               <Icon name="fire" size={26} />
             </span>
             <div>
-              <h3>Quick match</h3>
-              <p className="muted small">Play with whoever is waiting. Nobody there in 20 seconds? You play the computer.</p>
+              <h3>{t('Quick match')}</h3>
+              <p className="muted small">{t('Play with whoever is waiting. Nobody there in 20 seconds? You play the computer.')}</p>
             </div>
           </div>
           <button className="btn btn--primary btn--big" disabled={finding} onClick={quick}>
-            {finding ? 'Finding a table…' : 'Find a game'}
+            {finding ? t('Finding a table…') : t('Find a game')}
           </button>
         </div>
         <div className="action-card">
@@ -69,27 +70,27 @@ export function LobbyPanel({ onOpen, onCreate, ready, onNeedName }: Props) {
               <Icon name="users" size={26} />
             </span>
             <div>
-              <h3>Your own table</h3>
-              <p className="muted small">Pick the rules and who can join.</p>
+              <h3>{t('Your own table')}</h3>
+              <p className="muted small">{t('Pick the rules and who can join.')}</p>
             </div>
           </div>
           <VisibilityPicker value={mode} onChange={setMode} />
           <button className="btn btn--online btn--big" onClick={guard(() => onCreate(mode))}>
-            Create the table
+            {t('Create the table')}
           </button>
         </div>
       </div>
       {error && <p className="error small">{error}</p>}
 
-      <h3 className="tables-title">Tables right now</h3>
+      <h3 className="tables-title">{t('Tables right now')}</h3>
       {tables.length === 0 ? (
         <p className="muted small tables-empty">
-          {lobby ? 'Nobody is playing right now. Open a table — people who come by will see it here.' : 'Looking for tables…'}
+          {lobby ? t('Nobody is playing right now. Open a table — people who come by will see it here.') : t('Looking for tables…')}
         </p>
       ) : (
         <ul className="table-list">
-          {tables.map((t) => (
-            <TableRow key={t.code} t={t} onJoin={guard(() => onOpen(t.code, t.visibility))} />
+          {tables.map((tb) => (
+            <TableRow key={tb.code} t={tb} onJoin={guard(() => onOpen(tb.code, tb.visibility))} />
           ))}
         </ul>
       )}
@@ -97,53 +98,53 @@ export function LobbyPanel({ onOpen, onCreate, ready, onNeedName }: Props) {
   );
 }
 
-function TableRow({ t, onJoin }: { t: TableListing; onJoin: () => void }) {
-  const max = t.visibility === 'quick' ? QUICK_SEATS : MAX_SEATS;
-  const seated = t.players.length + t.bots;
+function TableRow({ t: tb, onJoin }: { t: TableListing; onJoin: () => void }) {
+  const max = tb.visibility === 'quick' ? QUICK_SEATS : MAX_SEATS;
+  const seated = tb.players.length + tb.bots;
   const full = seated >= max;
-  const names = t.players.map((p) => p.name);
+  const names = tb.players.map((p) => p.name);
   const who = names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(' & ');
 
   let status: string;
-  if (t.started) status = t.round ? `Playing · round ${t.round}` : 'Playing';
-  else if (t.visibility === 'quick') status = 'Quick match · starting soon';
-  else status = `Waiting · ${seated}/${max}`;
+  if (tb.started) status = tb.round ? t('Playing · round {n}', { n: tb.round }) : t('Playing');
+  else if (tb.visibility === 'quick') status = t('Quick match · starting soon');
+  else status = t('Waiting · {n}', { n: `${seated}/${max}` });
 
   let action: JSX.Element;
-  if (t.started) action = <span className="table-tag">In game</span>;
-  else if (full) action = <span className="table-tag">Full</span>;
-  else if (t.visibility === 'private')
+  if (tb.started) action = <span className="table-tag">{t('In game')}</span>;
+  else if (full) action = <span className="table-tag">{t('Full')}</span>;
+  else if (tb.visibility === 'private')
     action = (
       <button className="btn btn--small" onClick={onJoin}>
-        Ask to join
+        {t('Ask to join')}
       </button>
     );
   else
     action = (
       <button className="btn btn--small btn--primary" onClick={onJoin}>
-        Join
+        {t('Join')}
       </button>
     );
 
   return (
-    <li className={`table-row ${t.started ? 'is-playing' : ''}`}>
+    <li className={`table-row ${tb.started ? 'is-playing' : ''}`}>
       <div className="table-avatars">
-        {t.players.slice(0, 4).map((p, i) => (
+        {tb.players.slice(0, 4).map((p, i) => (
           <Avatar key={i} code={avatarFor(p)} size={34} />
         ))}
-        {t.bots > 0 && (
-          <span className="table-bots" title={`${t.bots} computer player${t.bots > 1 ? 's' : ''}`}>
+        {tb.bots > 0 && (
+          <span className="table-bots" title={tb.bots > 1 ? t('{n} computer players', { n: tb.bots }) : t('1 computer player')}>
             <Icon name="robot" size={18} />
-            {t.bots > 1 && t.bots}
+            {tb.bots > 1 && tb.bots}
           </span>
         )}
       </div>
       <div className="table-info">
         <b>{who}</b>
         <span className="muted small">
-          {t.visibility === 'private' && (
+          {tb.visibility === 'private' && (
             <>
-              <Icon name="lock" size={13} /> Friends only ·{' '}
+              <Icon name="lock" size={13} /> {t('Friends only')} ·{' '}
             </>
           )}
           {status}

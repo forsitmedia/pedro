@@ -5,6 +5,7 @@ import { Avatar, avatarFor } from './art/Avatar';
 import { Icon } from './art/Icon';
 import { LevelChip } from './PlayerSheet';
 import { play } from './sound';
+import { t, tServer } from '../i18n';
 
 /**
  * "Marco invites you to play": pops up anywhere in the app (home, a game vs the computer,
@@ -31,8 +32,8 @@ export function PlayInviteToasts({
   // Old invites fade away.
   useEffect(() => {
     if (!playInvites.length) return;
-    const t = setInterval(dropOldInvites, 5000);
-    return () => clearInterval(t);
+    const tm = setInterval(dropOldInvites, 5000);
+    return () => clearInterval(tm);
   }, [playInvites.length]);
 
   if (!shown.length) return null;
@@ -45,7 +46,7 @@ export function PlayInviteToasts({
             <b>
               {inv.from.name} <LevelChip level={inv.from.level} />
             </b>
-            <small>invites you to play</small>
+            <small>{t('invites you to play')}</small>
           </span>
           <button
             className="btn btn--small btn--primary"
@@ -54,9 +55,9 @@ export function PlayInviteToasts({
               onJoin(inv.code, inv.visibility, inv.key);
             }}
           >
-            Join
+            {t('Join')}
           </button>
-          <button className="mini-btn" onClick={() => answerPlayInvite(inv, false)} aria-label={`Say no to ${inv.from.name}`} title="Not now">
+          <button className="mini-btn" onClick={() => answerPlayInvite(inv, false)} aria-label={t('Say no to {name}', { name: inv.from.name })} title={t('Not now')}>
             <Icon name="close" size={14} />
           </button>
         </div>
@@ -71,9 +72,9 @@ export function InviteOnline({ code }: { code: string }) {
   const [shownNotice, setShownNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!notice) return;
-    setShownNotice(notice.text);
-    const t = setTimeout(() => setShownNotice(null), 3500);
-    return () => clearTimeout(t);
+    setShownNotice(tServer(notice.text));
+    const tm = setTimeout(() => setShownNotice(null), 3500);
+    return () => clearTimeout(tm);
   }, [notice?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!me) return null;
@@ -86,10 +87,10 @@ export function InviteOnline({ code }: { code: string }) {
 
   return (
     <div className="field invite-online">
-      <span>Invite people online</span>
+      <span>{t('Invite people online')}</span>
       {shownNotice && <p className="notice small">{shownNotice}</p>}
       {list.length === 0 ? (
-        <p className="muted small">Nobody else is online right now. Share the link instead!</p>
+        <p className="muted small">{t('Nobody else is online right now. Share the link instead!')}</p>
       ) : (
         <ul className="people">
           {list.map((p) => {
@@ -105,11 +106,11 @@ export function InviteOnline({ code }: { code: string }) {
                     {p.name} <LevelChip level={p.level} />
                   </b>
                   <small className="muted">
-                    {p.friend ? 'Friend' : 'Player'} · {p.status === 'waiting' ? 'at another table' : 'online'}
+                    {p.friend ? t('Friend') : t('Player')} · {p.status === 'waiting' ? t('at another table') : t('online')}
                   </small>
                 </span>
                 <button className="btn btn--small btn--primary" disabled={!ready || done} onClick={() => invitePlayer(p.id)}>
-                  {done ? 'Invited ✓' : 'Invite'}
+                  {done ? t('Invited ✓') : t('Invite')}
                 </button>
               </li>
             );

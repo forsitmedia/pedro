@@ -7,7 +7,9 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { cardName, powerOf, rankLabel } from '../engine/cards';
+import { powerOf, rankLabel } from '../engine/cards';
+import { t as tx, tServer } from '../i18n';
+import { cardLabel, eventText, isAutoPedro, isDefaultYou, isPedroCall } from '../i18n/events';
 import { currentPlayer, getPlayer, handCount, isPlayPhase, topDiscard } from '../engine/engine';
 import type { Action, Card, EventKind, GameState, Player, PowerRank, SlotRef } from '../engine/types';
 import type { GameConnection } from '../game/connection';
@@ -24,6 +26,8 @@ import { SettingsPanel } from './Personalize';
 import { play, playReaction } from './sound';
 import { ReactionBar, ReactionPop, REACTION_MS } from './Reactions';
 import type { Reaction } from '../online/protocol';
+import { BUBBLE_MS, ChatBubble, ChatPanel } from './Chat';
+import { en } from '../i18n/mark';
 
 type Tone = 'info' | 'good' | 'bad' | 'big' | 'error';
 interface Toast {
@@ -58,46 +62,15 @@ const TOAST_TONE: Partial<Record<EventKind, Tone>> = {
 
 const keyOfRef = (r: SlotRef) => slotKey(r.playerId, r.slot);
 
-const VERBS: Record<string, string> = {
-  draws: 'draw',
-  discards: 'discard',
-  keeps: 'keep',
-  takes: 'take',
-  throws: 'throw',
-  shuffles: 'shuffle',
-  swaps: 'swap',
-  peeks: 'peek',
-  calls: 'call',
-  starts: 'start',
-  has: 'have',
-  "doesn't": "don't",
-};
-
-/** Event texts are written in third person; fix the grammar when the human is literally called "You". */
-function youify(text: string, myName: string): string {
-  if (myName !== 'You') return text;
-  let t = text.replace(/^You's\b/, 'Your').replace(/\bYou's\b/g, 'your').replace(/\bYou was\b/g, 'you were');
-  if (t.startsWith('You ')) {
-    t = t.replace(/^You ([\w']+)/, (m, verb: string) => (VERBS[verb] ? `You ${VERBS[verb]}` : m));
-    t = t.replace(/\btheir\b/g, 'your');
-    t = t.replace(/ and (discards|throws|takes|swaps) /, (_m, v: string) => ` and ${VERBS[v] ?? v} `);
-  }
-  return t;
-}
-
-
 const systemReducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let toastSeq = 0;
-
-/** A real Pedro call (by a player, or automatic) — not "another player also ran out of cards". */
-const isPedroCall = (e: { kind: EventKind; actorId?: string; text: string }) => e.kind === 'pedro' && !!e.actorId && e.text.includes('PEDRO');
 
 export function GameTable({
   game,
   onRestart,
   onExit,
-  restartLabel = 'Play again',
+  restartLabel = tx('Play again'),
 }: {
   game: GameConnection;
   onRestart: () => void;
@@ -173,8 +146,8 @@ export function GameTable({
   const deadlineMs = game.getTurnDeadline();
   const deadlineLeft = deadlineMs ? Math.max(0, Math.ceil((deadlineMs - now) / 1000)) : null;
 
-  useEffect(() => game.onError?.((m) => toast(m, 'error')), [game]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => game.onInfo?.((m) => toast(m, 'info')), [game]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => game.onError?.((m) => toast(tServer(m), 'error')), [game]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => game.onInfo?.((m) => toast(tServer(m), 'info')), [game]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, refresh] = useState(0);
 
   // Reactions: who is laughing / crying / angry / flexing right now.
@@ -190,6 +163,35 @@ export function GameTable({
     [game],
   );
   const moodOf = (id: string) => moods[id]?.r ?? null;
+
+  // Chat (online only): bubbles over the seats, and a count of lines you haven't seen.
+  const hasChat = !!game.say;
+  const sideTab = hasChat ? prefs.sideTab : 'moves';
+  const [chatSheet, setChatSheet] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [bubbles, setBubbles] = useState<Record<string, { text: string; until: number }>>({});
+  const chatSeen = useRef(false);
+  const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia('(max-width: 760px)').matches;
+  chatSeen.current = chatSheet || (sideTab === 'chat' && !isPhone());
+  useEffect(
+    () =>
+      game.onChat?.((line) => {
+        if (line.seatId === HUMAN_ID) return;
+        play('chat');
+        if (!chatSeen.current) setUnread((n) => n + 1);
+        const until = Date.now() + BUBBLE_MS;
+        setBubbles((b) => ({ ...b, [line.seatId]: { text: line.text, until } }));
+        setTimeout(() => setBubbles((b) => (b[line.seatId]?.until === until ? Object.fromEntries(Object.entries(b).filter(([k]) => k !== line.seatId)) : b)), BUBBLE_MS + 50);
+      }),
+    [game], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  useEffect(() => {
+    if (chatSheet || (sideTab === 'chat' && !isPhone())) setUnread(0);
+  }, [chatSheet, sideTab]);
+  const chatBubble = (p: Player) => {
+    const b = bubbles[p.id];
+    return b ? <ChatBubble key={b.until} text={b.text} /> : null;
+  };
   const reactionPop = (p: Player) => {
     const r = moodOf(p.id);
     return r ? <ReactionPop key={moods[p.id].until} code={avatarFor(p)} mood={r} bot={p.isBot} /> : null;
@@ -266,15 +268,21 @@ export function GameTable({
         powerHold = e.actorId === HUMAN_ID ? 300 : e.reveal ? 2600 : twoPlayers ? 1100 : 1400;
       }
       if (e.kind === 'penalty' && e.actorId && e.slots?.length) {
-        const by = e.penalty?.byId ? (e.penalty.byId === HUMAN_ID && me.name === 'You' ? 'YOU' : getPlayer(s, e.penalty.byId)?.name) : '';
-        const why =
+        const byMe = e.penalty?.byId === HUMAN_ID;
+        const by = e.penalty?.byId ? getPlayer(s, e.penalty.byId)?.name ?? '' : '';
+        const why = (
           e.penalty?.reason === 'wrong'
-            ? 'WRONG CARD'
+            ? tx('Wrong card')
             : e.penalty?.reason === 'slow'
-              ? 'TOO SLOW'
+              ? tx('Too slow')
               : e.penalty?.reason === 'caught'
-                ? `${(by ?? '').toUpperCase()} GOT ${e.actorId === HUMAN_ID ? 'YOU' : 'THEM'}`
-                : '';
+                ? byMe
+                  ? tx('You got them')
+                  : e.actorId === HUMAN_ID
+                    ? tx('{name} got you', { name: by })
+                    : tx('{name} got them', { name: by })
+                : ''
+        ).toUpperCase();
         pen[e.actorId] = { until: t + 4500, n: e.slots.length, why };
       }
       if ((e.kind === 'snapWrong' || e.kind === 'snapSlow') && e.slots?.[0]) rej[keyOfRef(e.slots[0])] = t + 4500;
@@ -306,7 +314,7 @@ export function GameTable({
       }
       for (const r of e.slots ?? []) fl[keyOfRef(r)] = t + 1800;
       const tone = TOAST_TONE[e.kind];
-      if (tone && !(e.kind === 'power' && e.actorId === HUMAN_ID) && !isPedroCall(e)) toast(youify(e.text, me.name), tone);
+      if (tone && !(e.kind === 'power' && e.actorId === HUMAN_ID) && !isPedroCall(e)) toast(eventText(e, s, HUMAN_ID), tone);
       if (!reducedMotion() && fresh.length < 12) {
         const fs = flightsFor(e, s, rects.current, curRects, HUMAN_ID, e.kind === 'discard' ? powerHold : 0, faceOf);
         newFlights.push(...fs);
@@ -329,7 +337,13 @@ export function GameTable({
         setPedroSplash({
           until: t + 2800,
           title: 'PEDRO!',
-          sub: mine ? (me.name === 'You' ? 'You called it!' : `${me.name}, you called it!`) : `${who?.name ?? ''} ${/no cards left/.test(e.text) ? 'has no cards left' : 'called it'} — last round!`,
+          sub: mine
+            ? isDefaultYou(me.name)
+              ? tx('You called it!')
+              : tx('{name}, you called it!', { name: me.name })
+            : isAutoPedro(e)
+              ? tx('{name} has no cards left — last round!', { name: who?.name ?? '' })
+              : tx('{name} called it — last round!', { name: who?.name ?? '' }),
         });
       }
       if (fresh.length < 12) soundFor(e, powerHold);
@@ -386,7 +400,7 @@ export function GameTable({
     for (const a of actions) {
       const err = game.dispatch(a);
       if (err) {
-        toast(err, 'error');
+        toast(tServer(err), 'error');
         return false;
       }
     }
@@ -468,7 +482,7 @@ export function GameTable({
     if (!myTurn) return;
     if (s.phase === 'turnStart') {
       if (s.discard.length && !s.topBurned) setTakeMode(!takeMode);
-      else if (s.topBurned) toast('That card is burned — it cannot be taken.', 'error');
+      else if (s.topBurned) toast(tx('That card is burned — it cannot be taken.'), 'error');
     } else discardHeld();
   };
 
@@ -610,14 +624,14 @@ export function GameTable({
     <>
       {s.pedro?.callerId === p.id && <span className="badge badge--pedro">Pedro!</span>}
       {/* Opponents' seats light up on their turn; the label only goes on yours (space is tight). */}
-      {isPlayPhase(s) && shownCurId === p.id && p.id === HUMAN_ID && <span className="badge badge--turn">playing</span>}
-      {s.phase === 'peek' && s.ready[p.id] && <span className="badge">ready</span>}
-      {game.isAway?.(p.id) && <span className="badge badge--away"><Icon name="away" size={12} /> away</span>}
-      {Object.values(peeks).some((v) => v.by === p.id && v.until > now) && <span className="badge badge--peek"><Icon name="eye" size={13} /> peeking</span>}
-      {(shuffles[p.id] ?? 0) > now && <span className="badge badge--peek"><Icon name="shuffle" size={13} /> shuffled</span>}
+      {isPlayPhase(s) && shownCurId === p.id && p.id === HUMAN_ID && <span className="badge badge--turn">{tx('playing')}</span>}
+      {s.phase === 'peek' && s.ready[p.id] && <span className="badge">{tx('ready')}</span>}
+      {game.isAway?.(p.id) && <span className="badge badge--away"><Icon name="away" size={12} /> {tx('away')}</span>}
+      {Object.values(peeks).some((v) => v.by === p.id && v.until > now) && <span className="badge badge--peek"><Icon name="eye" size={13} /> {tx('peeking')}</span>}
+      {(shuffles[p.id] ?? 0) > now && <span className="badge badge--peek"><Icon name="shuffle" size={13} /> {tx('shuffled')}</span>}
       {(penalties[p.id]?.until ?? 0) > now && (
         <span className="badge badge--penalty">
-          +{penalties[p.id].n} · {penalties[p.id].why.toLowerCase() || `card${penalties[p.id].n > 1 ? 's' : ''}`}
+          +{penalties[p.id].n} · {penalties[p.id].why.toLowerCase() || (penalties[p.id].n > 1 ? tx('cards') : tx('card'))}
         </span>
       )}
     </>
@@ -655,21 +669,21 @@ export function GameTable({
   return (
     <div className={`table ${prefs.animations ? '' : 'no-anim'}`}>
       <header className="topbar">
-        <IconButton icon="home" label="Back to the menu" onClick={onExit} />
+        <IconButton icon="home" label={tx('Back to the menu')} onClick={onExit} />
         <div className="title">
-          PEDRO <span className="round">Round {s.round}</span>
+          PEDRO <span className="round">{tx('Round {n}', { n: s.round })}</span>
         </div>
         <div className="topbar-right">
           <IconButton
             icon={prefs.sound ? 'sound' : 'mute'}
-            label={prefs.sound ? 'Sound on — tap to mute' : 'Sound off — tap to turn on'}
+            label={prefs.sound ? tx('Sound on — tap to mute') : tx('Sound off — tap to turn on')}
             off={!prefs.sound}
             pressed={prefs.sound}
             onClick={() => setPrefs({ sound: !prefs.sound })}
           />
           <IconButton
             icon="music"
-            label={prefs.musicStyle === 'off' ? 'Music off — tap to turn on (change the style in Settings)' : 'Music on — tap to turn off'}
+            label={prefs.musicStyle === 'off' ? tx('Music off — tap to turn on (change the style in Settings)') : tx('Music on — tap to turn off')}
             off={prefs.musicStyle === 'off'}
             pressed={prefs.musicStyle !== 'off'}
             onClick={() => {
@@ -677,8 +691,8 @@ export function GameTable({
               setPrefs({ musicStyle: now.musicStyle === 'off' ? now.musicPick : 'off' });
             }}
           />
-          <IconButton icon="gear" label="Settings: table, deck, sound" onClick={() => setShowSettings(true)} />
-          <IconButton icon="help" label="Rules" onClick={() => setShowRules(true)} />
+          <IconButton icon="gear" label={tx('Settings: table, deck, sound, language')} onClick={() => setShowSettings(true)} />
+          <IconButton icon="help" label={tx('Rules')} onClick={() => setShowRules(true)} />
         </div>
       </header>
 
@@ -699,8 +713,8 @@ export function GameTable({
                 {game.canBefriend?.(p.id) && (
                   <button
                     className="befriend"
-                    title={`Send ${p.name} a friend request`}
-                    aria-label={`Send ${p.name} a friend request`}
+                    title={tx('Send {name} a friend request', { name: p.name })}
+                    aria-label={tx('Send {name} a friend request', { name: p.name })}
                     onClick={(e) => {
                       e.stopPropagation();
                       game.befriend?.(p.id);
@@ -718,6 +732,7 @@ export function GameTable({
               </div>
               {penaltyPop(p.id)}
               {reactionPop(p)}
+              {chatBubble(p)}
               {renderHand(p)}
               {s.drawn && cur.id === p.id && s.phase === 'drawn' && (
                 <div className="held held--opp">
@@ -735,11 +750,11 @@ export function GameTable({
               dataKey="deck"
               selectable={deckActive}
               draggable={deckActive}
-              title="Deck — tap or drag to draw"
+              title={tx('Deck — tap or drag to draw')}
               onClick={onDeckTap}
               onPointerDown={(e) => startDrag(e, { kind: 'deck' })}
             />
-            <span className="pile-label">Deck · {s.deck.length}</span>
+            <span className="pile-label">{tx('Deck · {n}', { n: s.deck.length })}</span>
           </div>
 
           <div className={`pile pile--discard ${lastCall && s.snap.open ? 'is-lastcall' : ''}`}>
@@ -758,7 +773,7 @@ export function GameTable({
                 selected={takeMode}
                 draggable={myTurn && s.phase === 'turnStart' && !s.topBurned && !!top}
                 {...dropProps('discard')}
-                title={s.topBurned ? 'Burned — cannot be taken' : 'Discard pile'}
+                title={s.topBurned ? tx('Burned — cannot be taken') : tx('Discard pile')}
                 onClick={onDiscardTap}
                 onPointerDown={(e) => top && startDrag(e, { kind: 'discard', card: top })}
               />
@@ -771,7 +786,7 @@ export function GameTable({
                 </span>
               )}
             </div>
-            <span className="pile-label">{s.topBurned && !discardHidden ? 'Burned' : 'Discard'}</span>
+            <span className="pile-label">{s.topBurned && !discardHidden ? tx('Burned') : tx('Discard')}</span>
           </div>
         </section>
 
@@ -834,7 +849,7 @@ export function GameTable({
       </main>
 
       <aside className="sidebar">
-        <h3>Scores</h3>
+        <h3>{tx('Scores')}</h3>
         <ul className="scores">
           {[...s.players]
             .sort((a, b) => a.total - b.total)
@@ -842,20 +857,37 @@ export function GameTable({
               <li key={p.id} className={p.id === HUMAN_ID ? 'is-me' : ''}>
                 <span>{p.name}</span>
                 <span>
-                  {handCount(p)} cards · <b>{p.total}</b>
+                  {handCount(p) === 1 ? tx('1 card') : tx('{n} cards', { n: handCount(p) })} · <b>{p.total}</b>
                 </span>
               </li>
             ))}
         </ul>
-        {game.showLog ? <h3>What happened</h3> : <p className="muted small">Move history is hidden — trust your memory!</p>}
-        <ol className="log" hidden={!game.showLog}>
+        {hasChat && (
+          <div className="side-tabs" role="tablist">
+            <button role="tab" aria-selected={sideTab === 'moves'} className={sideTab === 'moves' ? 'is-on' : ''} onClick={() => setPrefs({ sideTab: 'moves' })}>
+              {tx('Moves')}
+            </button>
+            <button role="tab" aria-selected={sideTab === 'chat'} className={sideTab === 'chat' ? 'is-on' : ''} onClick={() => setPrefs({ sideTab: 'chat' })}>
+              {tx('Chat')}
+              {unread > 0 && sideTab !== 'chat' && <span className="unread">{unread > 9 ? '9+' : unread}</span>}
+            </button>
+          </div>
+        )}
+        {sideTab === 'chat' ? (
+          <ChatPanel game={game} meId={HUMAN_ID} />
+        ) : game.showLog ? (
+          !hasChat && <h3>{tx('What happened')}</h3>
+        ) : (
+          <p className="muted small">{tx('Move history is hidden — trust your memory!')}</p>
+        )}
+        <ol className="log" hidden={!game.showLog || sideTab === 'chat'}>
           {s.events
             .filter((e) => e.kind !== 'turn' && e.kind !== 'ready')
             .slice(-40)
             .reverse()
             .map((e) => (
               <li key={e.id} className={`log--${e.kind}`}>
-                {youify(e.text, me.name)}
+                {eventText(e, s, HUMAN_ID)}
               </li>
             ))}
         </ol>
@@ -905,6 +937,19 @@ export function GameTable({
 
       {game.react && <ReactionBar onReact={(r) => game.react!(r)} />}
 
+      {/* Phones: the side panel is far below the table, so the chat opens from a button. */}
+      {hasChat && (
+        <button className={`chat-fab ${chatSheet ? 'is-open' : ''}`} aria-label={chatSheet ? tx('Close chat') : tx('Chat')} onClick={() => setChatSheet(!chatSheet)}>
+          {chatSheet ? '×' : <Icon name="chat" size={20} />}
+          {unread > 0 && !chatSheet && <span className="unread">{unread > 9 ? '9+' : unread}</span>}
+        </button>
+      )}
+      {hasChat && chatSheet && (
+        <div className="chat-sheet" role="dialog" aria-label={tx('Chat')}>
+          <ChatPanel game={game} meId={HUMAN_ID} autoFocus />
+        </div>
+      )}
+
       {showRules && <Rules onClose={() => setShowRules(false)} />}
       {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
     </div>
@@ -912,17 +957,17 @@ export function GameTable({
 }
 
 const POWER_SHORT: Record<PowerRank, string> = {
-  7: 'peek yours',
-  8: 'peek a rival',
-  9: 'blind swap',
-  10: 'shuffle a hand',
+  7: en('peek yours'),
+  8: en('peek a rival'),
+  9: en('blind swap'),
+  10: en('shuffle a hand'),
 };
 
-const POWER_LABEL: Record<PowerRank, string> = {
-  7: 'peek at one of your cards',
-  8: "peek at an opponent's card",
-  9: 'swap two cards blindly',
-  10: "shuffle a player's cards",
+const POWER_USE: Record<PowerRank, string> = {
+  7: en('Use the power: peek at one of your cards'),
+  8: en("Use the power: peek at an opponent's card"),
+  9: en('Use the power: swap two cards blindly'),
+  10: en("Use the power: shuffle a player's cards"),
 };
 
 function Hint(props: {
@@ -948,28 +993,30 @@ function Hint(props: {
   let button: JSX.Element | null = null;
 
   if (s.phase === 'peek') {
-    if (!s.peeked[HUMAN_ID]) text = 'Tap 2 of your cards to look at them — only once, so memorize them!';
+    if (!s.peeked[HUMAN_ID]) text = tx('Tap 2 of your cards to look at them — only once, so memorize them!');
     else if (!s.ready[HUMAN_ID]) {
-      text = 'Memorize these two cards. They will be turned face down.';
+      text = tx('Memorize these two cards. They will be turned face down.');
       button = (
         <button className="btn btn--primary" onClick={onReady}>
-          I've got them
+          {tx("I've got them")}
         </button>
       );
-    } else text = 'Waiting for the others…';
+    } else text = tx('Waiting for the others…');
   } else if (s.phase === 'lastCall') {
     text =
       top && s.snap.open
-        ? `Last chance! Throw a ${top.rank === 0 ? 'Joker' : rankLabel(top.rank)} now — drag it onto the pile before the cards are counted.`
-        : 'Counting the cards…';
+        ? tx('Last chance! Throw a {card} now — drag it onto the pile before the cards are counted.', { card: top.rank === 0 ? tx('Joker') : rankLabel(top.rank) })
+        : tx('Counting the cards…');
   } else if (!isPlayPhase(s)) {
     text = '';
   } else if (!myTurn) {
-    text = `${props.shownCurName} is playing… Drag a matching card onto the pile to throw it!`;
+    text = tx('{name} is playing… Drag a matching card onto the pile to throw it!', { name: props.shownCurName });
   } else if (s.phase === 'turnStart') {
     text = takeMode
-      ? `Tap one of your cards to swap it with the ${top ? cardName(top) : ''} (tap the pile again to cancel).`
-      : `Your turn — tap the deck to draw${top && !s.topBurned ? `, or drag the ${cardName(top)} onto one of your cards` : ''}.`;
+      ? tx('Tap one of your cards to swap it with the {card} (tap the pile again to cancel).', { card: top ? cardLabel(top) : '' })
+      : top && !s.topBurned
+        ? tx('Your turn — tap the deck to draw, or drag the {card} onto one of your cards.', { card: cardLabel(top) })
+        : tx('Your turn — tap the deck to draw.');
   } else if (choosing && s.drawn) {
     const r = s.drawn.rank as PowerRank;
     const detail = prefs.hintDetail;
@@ -979,69 +1026,69 @@ function Hint(props: {
       setPrefs({ powerChoices: n, ...(n === 3 ? { hintDetail: false } : {}) });
       onHeldMode(m);
     };
-    text = detail ? `You drew ${r === 8 ? 'an' : 'a'} ${r} — a power card! What do you want to do?` : `Power card ${r}`;
+    text = detail ? tx('You drew a {n} — a power card! What do you want to do?', { n: r }) : tx('Power card {n}', { n: r });
     button = (
       <div className={`choice ${detail ? '' : 'choice--compact'}`}>
         <button
           className="hint-toggle"
           onClick={() => setPrefs({ hintDetail: !detail })}
-          aria-label={detail ? 'Shorter' : 'Explain'}
-          title={detail ? 'Show the short version' : 'Explain the choices'}
+          aria-label={detail ? tx('Shorter') : tx('Explain')}
+          title={detail ? tx('Show the short version') : tx('Explain the choices')}
         >
           {detail ? '−' : '?'}
         </button>
         {detail ? (
           <>
             <button className="btn btn--primary" onClick={() => pick('power')}>
-              Use the power: {POWER_LABEL[r]}
+              {tx(POWER_USE[r])}
             </button>
             <button className="btn" onClick={() => pick('swap')}>
-              Keep the {r} (swap it with one of my cards)
+              {tx('Keep the {n} (swap it with one of my cards)', { n: r })}
             </button>
-            <span className="muted small">…or tap the pile to throw it away.</span>
+            <span className="muted small">{tx('…or tap the pile to throw it away.')}</span>
           </>
         ) : (
           <div className="choice-row">
             <button className="btn btn--primary" onClick={() => pick('power')}>
               <span className="choice-power">
-                <Icon name="sparkle" size={16} /> Power
+                <Icon name="sparkle" size={16} /> {tx('Power')}
               </span>
-              <small>{POWER_SHORT[r]}</small>
+              <small>{tx(POWER_SHORT[r])}</small>
             </button>
             <button className="btn" onClick={() => pick('swap')}>
-              Keep
-              <small>swap into hand</small>
+              {tx('Keep')}
+              <small>{tx('swap into hand')}</small>
             </button>
           </div>
         )}
       </div>
     );
   } else {
-    const away = 'or tap the pile to throw it away';
+
     const back =
       heldMode && heldMode !== 'ask' ? (
         <button className="btn btn--small" onClick={() => onHeldMode('ask')}>
-          ← Change my mind
+          {tx('← Change my mind')}
         </button>
       ) : null;
     switch (activePower) {
       case 7:
-        text = 'Power 7: tap one of your cards to peek at it.';
+        text = tx('Power 7: tap one of your cards to peek at it.');
         break;
       case 8:
-        text = "Power 8: tap an opponent's card to peek at it.";
+        text = tx("Power 8: tap an opponent's card to peek at it.");
         break;
       case 9:
-        text = nineFirst ? 'Power 9: now tap a card of a different player — they swap blindly.' : 'Power 9: tap two cards of different players to swap them blindly.';
+        text = nineFirst ? tx('Power 9: now tap a card of a different player — they swap blindly.') : tx('Power 9: tap two cards of different players to swap them blindly.');
         break;
       case 10:
-        text = "Power 10: tap a player's cards (yours too) to shuffle them.";
+        text = tx("Power 10: tap a player's cards (yours too) to shuffle them.");
         break;
       default:
         text = s.drawn
           ? heldMode === 'swap'
-            ? `Keep the ${cardName(s.drawn)}: tap the card of yours it replaces, ${away}.`
-            : `You drew ${cardName(s.drawn)}. Tap or drag onto one of your cards to swap, ${away}.`
+            ? tx('Keep the {card}: tap the card of yours it replaces, or tap the pile to throw it away.', { card: cardLabel(s.drawn) })
+            : tx('You drew {card}. Tap or drag onto one of your cards to swap, or tap the pile to throw it away.', { card: cardLabel(s.drawn) })
           : '';
     }
     button = back;

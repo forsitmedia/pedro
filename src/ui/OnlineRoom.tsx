@@ -9,6 +9,7 @@ import { Avatar, avatarFor } from './art/Avatar';
 import { Icon } from './art/Icon';
 import { VisibilityPicker } from './VisibilityPicker';
 import { InviteOnline } from './PlayInvites';
+import { rich, t, tServer } from '../i18n';
 
 interface Props {
   code: string;
@@ -56,27 +57,27 @@ export function OnlineRoom({ code, defaultName, autoJoin, mode, inviteKey, onNam
             PEDRO <Icon name="flag" size={34} className="flag" />
           </h1>
           <p className="tagline">
-            You're invited to table <b className="code">{code}</b>
+            {rich("You're invited to table <code/>", null, { code: () => <b className="code">{code}</b> })}
           </p>
           <div className="join-avatar">
             <Avatar code={profile.avatar} size={84} />
           </div>
           <label>
-            Your name
+            {t('Your name')}
             <input
               autoFocus
               value={name}
               maxLength={16}
-              placeholder="Your name"
+              placeholder={t('Your name')}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && join(name)}
             />
           </label>
           <button className="btn btn--primary btn--big" disabled={!name.trim()} onClick={() => join(name)}>
-            Sit at the table
+            {t('Sit at the table')}
           </button>
           <button className="link" onClick={onExit}>
-            ← Back
+            {t('← Back')}
           </button>
         </div>
       </div>
@@ -106,10 +107,10 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
     return (
       <div className="menu">
         <div className="menu-card">
-          <h2>Can't join this table</h2>
-          <p className="tagline">{game.fatal}</p>
+          <h2>{t("Can't join this table")}</h2>
+          <p className="tagline">{tServer(game.fatal)}</p>
           <button className="btn btn--primary btn--big" onClick={onExit}>
-            Back to the menu
+            {t('Back to the menu')}
           </button>
         </div>
       </div>
@@ -123,15 +124,15 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
           <div className="join-avatar knock-avatar">
             <Avatar code={getProfile().avatar} size={96} />
           </div>
-          <h2>Knock knock…</h2>
-          <p className="tagline">This table is friends only. We asked the host to let you in.</p>
+          <h2>{t('Knock knock…')}</h2>
+          <p className="tagline">{t('This table is friends only. We asked the host to let you in.')}</p>
           <div className="dots" aria-hidden>
             <span />
             <span />
             <span />
           </div>
           <button className="link" onClick={onExit}>
-            ← Never mind, back to the lobby
+            {t('← Never mind, back to the lobby')}
           </button>
         </div>
       </div>
@@ -146,7 +147,7 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
           game={game}
           onExit={onExit}
           onRestart={() => game.backToLobby()}
-          restartLabel={isHost ? 'New game' : 'Waiting for the host…'}
+          restartLabel={isHost ? t('New game') : t('Waiting for the host…')}
         />
       </>
     );
@@ -155,7 +156,7 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
   const link = game.inviteLink;
   const quick = room?.visibility === 'quick';
   const share = async () => {
-    const text = `Come play Pedro with me! 🃏`;
+    const text = t('Come play Pedro with me! 🃏');
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Pedro', text, url: link });
@@ -169,7 +170,7 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      prompt('Copy this link:', link);
+      prompt(t('Copy this link:'), link);
     }
   };
 
@@ -191,16 +192,16 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
         ) : (
           <>
             <div className="share">
-              <span className="muted">Table</span>
+              <span className="muted">{t('Table')}</span>
               <b className="code">{game.code}</b>
               <button className="btn btn--primary" onClick={share}>
-                {copied ? 'Link copied ✓' : 'Invite friends'}
+                {copied ? t('Link copied ✓') : t('Invite friends')}
               </button>
             </div>
-            <p className="muted small">Send the link: {link}</p>
+            <p className="muted small">{t('Send the link: {link}', { link })}</p>
             {room && room.visibility !== 'quick' && (
               <div className="field">
-                <span>Who can join</span>
+                <span>{t('Who can join')}</span>
                 <VisibilityPicker
                   value={room.visibility}
                   disabled={!isHost}
@@ -211,20 +212,20 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
           </>
         )}
 
-        {info && <p className="notice small">{info}</p>}
+        {info && <p className="notice small">{tServer(info)}</p>}
         {isHost && requests.length > 0 && (
           <div className="requests">
             {requests.map((r) => (
               <div key={r.id} className="request">
                 <Avatar code={avatarFor(r)} size={40} />
                 <span>
-                  <b>{r.name}</b> wants to join
+                  {rich('<name/> wants to join', null, { name: () => <b>{r.name}</b> })}
                 </span>
                 <button className="btn btn--small btn--primary" onClick={() => game.admit(r.id, true)}>
-                  Let in
+                  {t('Let in')}
                 </button>
                 <button className="btn btn--small" onClick={() => game.admit(r.id, false)}>
-                  No
+                  {t('No')}
                 </button>
               </div>
             ))}
@@ -233,35 +234,35 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
 
         <div className="field">
           <span>
-            At the table ({quick ? `${humans.length}/${QUICK_SEATS}` : `${total}/${MAX_SEATS}`})
+            {t('At the table ({n})', { n: quick ? `${humans.length}/${QUICK_SEATS}` : `${total}/${MAX_SEATS}` })}
           </span>
           <ul className="seats">
             {humans.map((s) => (
               <li key={s.id}>
-                <span className={`dot ${s.connected ? 'on' : ''}`} title={s.connected ? 'connected' : 'disconnected'} />
+                <span className={`dot ${s.connected ? 'on' : ''}`} title={s.connected ? t('connected') : t('disconnected')} />
                 <Avatar code={avatarFor(s)} size={30} />
                 {s.name}
-                {s.id === game.meId && <span className="muted"> (you)</span>}
-                {s.id === room?.hostId && <span className="badge">host</span>}
+                {s.id === game.meId && <span className="muted"> {t('(you)')}</span>}
+                {s.id === room?.hostId && <span className="badge">{t('host')}</span>}
                 {game.canBefriend(s.id) && (
                   <button className="btn btn--small seat-befriend" onClick={() => game.befriend(s.id)}>
-                    <Icon name="plus" size={14} /> Add friend
+                    <Icon name="plus" size={14} /> {t('Add friend')}
                   </button>
                 )}
               </li>
             ))}
             {Array.from({ length: settings?.bots ?? 0 }, (_, i) => (
               <li key={`b${i}`} className="muted">
-                <Icon name="robot" size={22} /> Computer player
+                <Icon name="robot" size={22} /> {t('Computer player')}
               </li>
             ))}
             {quick &&
               Array.from({ length: Math.max(0, QUICK_SEATS - humans.length) }, (_, i) => (
                 <li key={`w${i}`} className="muted seat-waiting">
-                  <span className="seat-empty" /> Waiting for a player…
+                  <span className="seat-empty" /> {t('Waiting for a player…')}
                 </li>
               ))}
-            {!room && <li className="muted">Connecting…</li>}
+            {!room && <li className="muted">{t('Connecting…')}</li>}
           </ul>
         </div>
 
@@ -269,37 +270,37 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
 
         {settings && !quick && (
           <fieldset className="settings" disabled={!isHost}>
-            {!isHost && <p className="muted small">Only the host can change the settings.</p>}
+            {!isHost && <p className="muted small">{t('Only the host can change the settings.')}</p>}
             <Seg
-              label="Computer players"
+              label={t('Computer players')}
               value={settings.bots}
               options={Array.from({ length: MAX_SEATS - humans.length + 1 }, (_, n) => [n, String(n)] as const)}
               onChange={(bots) => set({ bots })}
             />
             {settings.bots > 0 && (
               <Seg
-                label="Computer difficulty"
+                label={t('Computer difficulty')}
                 value={settings.difficulty}
-                options={(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => [d, d] as const)}
+                options={(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => [d, t(d)] as const)}
                 onChange={(difficulty) => set({ difficulty })}
               />
             )}
             <Seg
-              label="Game length"
+              label={t('Game length')}
               value={settings.limit}
-              options={[[30, 'to 30'], [50, 'to 50'], [80, 'to 80'], [null, 'One round']] as const}
+              options={[[30, t('to {n}', { n: 30 })], [50, t('to {n}', { n: 50 })], [80, t('to {n}', { n: 80 })], [null, t('One round')]] as const}
               onChange={(limit) => set({ limit })}
             />
             <Seg
-              label="Time per turn"
+              label={t('Time per turn')}
               value={settings.turnSeconds}
-              options={[[30, '30s'], [60, '60s'], [90, '90s'], [null, 'No timer']] as const}
+              options={[[30, '30s'], [60, '60s'], [90, '90s'], [null, t('No timer')]] as const}
               onChange={(turnSeconds) => set({ turnSeconds })}
             />
             <Seg
-              label="Move history"
+              label={t('Move history')}
               value={settings.showLog}
-              options={[[true, 'Show'], [false, 'Hide']] as const}
+              options={[[true, t('Show')], [false, t('Hide')]] as const}
               onChange={(showLog) => set({ showLog })}
             />
           </fieldset>
@@ -308,21 +309,21 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
         {quick ? (
           isHost && (
             <button className="btn btn--primary btn--big" onClick={() => game.start()}>
-              {humans.length >= 2 ? `Start now (${humans.length} players)` : 'Play against the computer now'}
+              {humans.length >= 2 ? t('Start now ({n} players)', { n: humans.length }) : t('Play against the computer now')}
             </button>
           )
         ) : isHost ? (
           <button className="btn btn--primary btn--big" disabled={total < 2} onClick={() => game.start()}>
-            {total < 2 ? 'Waiting for players…' : `Start game (${total} players)`}
+            {total < 2 ? t('Waiting for players…') : t('Start game ({n} players)', { n: total })}
           </button>
         ) : (
-          <p className="tagline">Waiting for the host to start…</p>
+          <p className="tagline">{t('Waiting for the host to start…')}</p>
         )}
         <button className="link" onClick={() => setShowRules(true)}>
-          How to play
+          {t('How to play')}
         </button>
         <button className="link" onClick={onExit}>
-          Leave the table
+          {t('Leave the table')}
         </button>
       </div>
       {showRules && <Rules onClose={() => setShowRules(false)} />}
@@ -346,15 +347,15 @@ function QuickWait({ room }: { room: RoomInfo | null }) {
   const left = end === null ? null : Math.max(0, Math.ceil((end - now) / 1000));
   return (
     <div className="quick-wait">
-      <h2>Finding players…</h2>
+      <h2>{t('Finding players…')}</h2>
       <p className="tagline">
         {left === null
-          ? 'Getting the table ready'
+          ? t('Getting the table ready')
           : left <= 0
-            ? 'Dealing the cards…'
+            ? t('Dealing the cards…')
             : alone
-              ? `Nobody yet… in ${left}s you'll play against the computer.`
-              : `Starting in ${left}s — more people can still join.`}
+              ? t("Nobody yet… in {n}s you'll play against the computer.", { n: left })
+              : t('Starting in {n}s — more people can still join.', { n: left })}
       </p>
     </div>
   );
@@ -383,6 +384,6 @@ function Seg<T extends string | number | boolean | null>(props: {
 
 function ConnectionBanner({ status }: { status: string }) {
   if (status === 'open') return null;
-  const text = status === 'connecting' ? 'Connecting…' : status === 'reconnecting' ? 'Connection lost — reconnecting…' : 'Disconnected';
+  const text = status === 'connecting' ? t('Connecting…') : status === 'reconnecting' ? t('Connection lost — reconnecting…') : t('Disconnected');
   return <div className="conn-banner">{text}</div>;
 }

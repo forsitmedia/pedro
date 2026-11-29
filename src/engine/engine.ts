@@ -1,3 +1,5 @@
+import { M, type EventMsg } from './messages';
+import { en } from '../i18n/mark';
 import { cardName, cardValue, makeDeck, powerOf, shuffle } from './cards';
 import type { Action, Card, Ctx, GameEvent, GameSettings, GameState, Player, SlotRef } from './types';
 
@@ -31,8 +33,16 @@ export function findCard(s: GameState, cardId: string): SlotRef | null {
 const nameOf = (s: GameState, id: string) => getPlayer(s, id)?.name ?? '?';
 const newId = (s: GameState) => `c${++s.idSeq}`;
 
-function log(s: GameState, ctx: Ctx, ev: Omit<GameEvent, 'id' | 'at'>) {
-  s.events.push({ ...ev, id: ++s.seq, at: ctx.now });
+/** The English text of a sentence (players and cards by name). */
+function english(s: GameState, msg: EventMsg): string {
+  const vals: Record<string, string> = {};
+  for (const [k, v] of Object.entries(msg.a ?? {})) vals[k] = typeof v === 'object' ? ('p' in v ? nameOf(s, v.p) : cardName(v.c)) : String(v);
+  return msg.k.replace(/\{(\w+)\}/g, (m, k: string) => vals[k] ?? m);
+}
+
+function log(s: GameState, ctx: Ctx, ev: Omit<GameEvent, 'id' | 'at' | 'text' | 'msg'>, k: string, a?: EventMsg['a']) {
+  const msg: EventMsg = { k, a };
+  s.events.push({ ...ev, msg, text: english(s, msg), id: ++s.seq, at: ctx.now });
   if (s.events.length > MAX_EVENTS) s.events.splice(0, s.events.length - MAX_EVENTS);
 }
 
@@ -55,12 +65,12 @@ function drawCard(s: GameState, ctx: Ctx): Card | null {
     s.deck = shuffle(s.discard, ctx.rng);
     s.discard = [top];
     forgetEverywhere(s, new Set(s.deck.map((c) => c.id)));
-    log(s, ctx, { kind: 'reshuffle', text: 'The deck ran out — discard pile reshuffled into a new deck.' });
+    log(s, ctx, { kind: 'reshuffle' }, M.reshuffle);
   }
   return s.deck.pop() ?? null;
 }
 
-function givePenalty(s: GameState, ctx: Ctx, playerId: string, n: number, reason: string, penalty: GameEvent['penalty']) {
+function givePenalty(s: GameState, ctx: Ctx, playerId: string, n: number, penalty: NonNullable<GameEvent['penalty']>) {
   const p = getPlayer(s, playerId)!;
   const slots: SlotRef[] = [];
   for (let i = 0; i < n; i++) {
@@ -72,13 +82,10 @@ function givePenalty(s: GameState, ctx: Ctx, playerId: string, n: number, reason
     slots.push({ playerId, slot });
   }
   if (slots.length) {
-    log(s, ctx, {
-      kind: 'penalty',
-      actorId: playerId,
-      slots,
-      penalty,
-      text: `${p.name} takes ${slots.length} penalty card${slots.length > 1 ? 's' : ''} (${reason}).`,
-    });
+    const one = slots.length === 1;
+    const k =
+      penalty.reason === 'slow' ? M.penaltySlow1 : penalty.reason === 'wrong' ? (one ? M.penaltyWrong1 : M.penaltyWrong) : one ? M.penaltyCaught1 : M.penaltyCaught;
+    log(s, ctx, { kind: 'penalty', actorId: playerId, slots, penalty }, k, { p: { p: playerId }, n: slots.length, ...(penalty.byId ? { by: { p: penalty.byId } } : {}) });
   }
 }
 
@@ -94,14 +101,10 @@ function checkAutoPedro(s: GameState, ctx: Ctx, playerId: string) {
   if (handCount(p) > 0) return;
   if (!s.pedro) {
     s.pedro = { callerId: playerId, auto: true, remaining: s.players.filter((o) => o.id !== playerId).map((o) => o.id) };
-    log(s, ctx, {
-      kind: 'pedro',
-      actorId: playerId,
-      text: `${p.name} has no cards left — automatic PEDRO! Everyone else gets one last turn.`,
-    });
+    log(s, ctx, { kind: 'pedro', actorId: playerId }, M.autoPedro, { p: { p: playerId } });
   } else {
     s.pedro.remaining = s.pedro.remaining.filter((id) => id !== playerId);
-    log(s, ctx, { kind: 'pedro', actorId: playerId, text: `${p.name} has no cards left!` });
+    log(s, ctx, { kind: 'pedro', actorId: playerId }, M.noCardsLeft, { p: { p: playerId } });
   }
 }
 
@@ -117,7 +120,7 @@ function endTurn(s: GameState, ctx: Ctx) {
       // If the final discard can still be thrown on, everyone gets a few seconds first.
       if (!s.snap.open) return endRound(s, ctx);
       s.phase = 'lastCall';
-      log(s, ctx, { kind: 'lastCall', text: 'Last chance to throw a matching card!' });
+      log(s, ctx, { kind: 'lastCall' }, M.lastCall);
       return;
     }
     for (let i = 1; i <= n; i++) {
@@ -132,11 +135,7 @@ function endTurn(s: GameState, ctx: Ctx) {
   }
   s.phase = 'turnStart';
   const next = s.players[s.current];
-  log(s, ctx, {
-    kind: 'turn',
-    actorId: next.id,
-    text: s.pedro ? `${next.name}'s last turn.` : `${next.name}'s turn.`,
-  });
+  log(s, ctx, { kind: 'turn', actorId: next.id }, s.pedro ? M.lastTurn : M.turn, { p: { p: next.id } });
 }
 
 function endRound(s: GameState, ctx: Ctx) {
@@ -160,7 +159,7 @@ function endRound(s: GameState, ctx: Ctx) {
   s.phase = over ? 'gameOver' : 'roundEnd';
   s.starter = (s.starter + 1) % s.players.length;
   const summary = results.map((r) => `${nameOf(s, r.playerId)} ${r.sum}${r.penalty ? ` (+${r.penalty})` : ''}`).join(', ');
-  log(s, ctx, { kind: over ? 'gameOver' : 'roundEnd', text: `Round ${s.round} over: ${summary}.` });
+  log(s, ctx, { kind: over ? 'gameOver' : 'roundEnd' }, M.roundOver, { round: s.round, summary });
 }
 
 function dealRound(s: GameState, ctx: Ctx) {
@@ -186,7 +185,7 @@ function dealRound(s: GameState, ctx: Ctx) {
   s.phase = 'peek';
   s.current = s.starter;
   s.turnCount = 0;
-  log(s, ctx, { kind: 'deal', text: `Round ${s.round}: 4 cards dealt to everyone. Look at 2 of yours!` });
+  log(s, ctx, { kind: 'deal' }, M.deal, { round: s.round });
 }
 
 export function createGame(
@@ -230,45 +229,44 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
   const done = (): ApplyResult => ({ ok: true, state: s });
 
   if (action.type === 'END_ROUND') {
-    if (s.phase !== 'lastCall') return fail('The round is not ending.');
+    if (s.phase !== 'lastCall') return fail(en('The round is not ending.'));
     endRound(s, ctx);
     return done();
   }
 
   if (action.type === 'NEXT_ROUND') {
-    if (s.phase !== 'roundEnd') return fail('The round is not over.');
+    if (s.phase !== 'roundEnd') return fail(en('The round is not over.'));
     dealRound(s, ctx);
     return done();
   }
 
   const actor = getPlayer(s, action.playerId);
-  if (!actor) return fail('Unknown player.');
+  if (!actor) return fail(en('Unknown player.'));
 
   if (action.type === 'READY_NEXT') {
-    if (s.phase !== 'roundEnd') return fail('The round is not over.');
+    if (s.phase !== 'roundEnd') return fail(en('The round is not over.'));
     s.nextReady = { ...s.nextReady, [actor.id]: true };
     return done();
   }
   const isCurrent = currentPlayer(s).id === actor.id;
   const needTurn = (phase: GameState['phase']) => {
-    if (s.phase !== phase) return 'You cannot do that now.';
-    if (!isCurrent) return "It's not your turn.";
+    if (s.phase !== phase) return en('You cannot do that now.');
+    if (!isCurrent) return en("It's not your turn.");
     return null;
   };
 
   switch (action.type) {
     case 'PEEK': {
-      if (s.phase !== 'peek') return fail('Peeking is only at the start of the round.');
-      if (s.peeked[actor.id]) return fail('You already looked at your cards.');
+      if (s.phase !== 'peek') return fail(en('Peeking is only at the start of the round.'));
+      if (s.peeked[actor.id]) return fail(en('You already looked at your cards.'));
       const [a, b] = action.slots;
-      if (a === b || !actor.hand[a] || !actor.hand[b]) return fail('Choose two different cards.');
+      if (a === b || !actor.hand[a] || !actor.hand[b]) return fail(en('Choose two different cards.'));
       know(s, actor.id, actor.hand[a]!.id);
       know(s, actor.id, actor.hand[b]!.id);
       s.peeked[actor.id] = true;
       log(s, ctx, {
         kind: 'peek',
         actorId: actor.id,
-        text: `${actor.name} looked at 2 cards.`,
         slots: [
           { playerId: actor.id, slot: a },
           { playerId: actor.id, slot: b },
@@ -280,17 +278,17 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
             { ref: { playerId: actor.id, slot: b }, card: actor.hand[b]! },
           ],
         },
-      });
+      }, M.peek, { a: { p: actor.id } });
       return done();
     }
 
     case 'READY': {
-      if (s.phase !== 'peek') return fail('Not in the peek phase.');
-      if (!s.peeked[actor.id]) return fail('Look at your two cards first.');
+      if (s.phase !== 'peek') return fail(en('Not in the peek phase.'));
+      if (!s.peeked[actor.id]) return fail(en('Look at your two cards first.'));
       s.ready[actor.id] = true;
       if (s.players.every((p) => s.ready[p.id])) {
         s.phase = 'turnStart';
-        log(s, ctx, { kind: 'start', actorId: currentPlayer(s).id, text: `${currentPlayer(s).name} starts.` });
+        log(s, ctx, { kind: 'start', actorId: currentPlayer(s).id }, M.start, { a: { p: currentPlayer(s).id } });
       }
       return done();
     }
@@ -298,13 +296,13 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
     case 'CALL_PEDRO': {
       const err = needTurn('turnStart');
       if (err) return fail(err);
-      if (s.pedro) return fail('Pedro has already been called.');
+      if (s.pedro) return fail(en('Pedro has already been called.'));
       s.pedro = {
         callerId: actor.id,
         auto: false,
         remaining: s.players.filter((p) => p.id !== actor.id && handCount(p) > 0).map((p) => p.id),
       };
-      log(s, ctx, { kind: 'pedro', actorId: actor.id, text: `${actor.name} calls PEDRO! This is the last round.` });
+      log(s, ctx, { kind: 'pedro', actorId: actor.id }, M.pedro, { a: { p: actor.id } });
       return done();
     }
 
@@ -314,14 +312,14 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
       const c = drawCard(s, ctx);
       if (!c) {
         // Every card is in someone's hand: nothing left to play — count the cards.
-        log(s, ctx, { kind: 'pedro', text: 'No cards left to draw — the round ends now.' });
+        log(s, ctx, { kind: 'pedro' }, M.deckEmpty);
         endRound(s, ctx);
         return done();
       }
       s.drawn = c;
       know(s, actor.id, c.id);
       s.phase = 'drawn';
-      log(s, ctx, { kind: 'draw', actorId: actor.id, text: `${actor.name} draws from the deck.` });
+      log(s, ctx, { kind: 'draw', actorId: actor.id }, M.draw, { a: { p: actor.id } });
       return done();
     }
 
@@ -329,10 +327,10 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
       const err = needTurn('turnStart');
       if (err) return fail(err);
       const top = topDiscard(s);
-      if (!top) return fail('The discard pile is empty.');
-      if (s.topBurned) return fail('That card was thrown by matching — it is burned and cannot be taken.');
+      if (!top) return fail(en('The discard pile is empty.'));
+      if (s.topBurned) return fail(en('That card was thrown by matching — it is burned and cannot be taken.'));
       const old = actor.hand[action.slot];
-      if (!old) return fail('Choose one of your cards to replace.');
+      if (!old) return fail(en('Choose one of your cards to replace.'));
       s.discard.pop();
       actor.hand[action.slot] = top;
       knowAll(s, top.id); // everyone saw which card you took
@@ -342,8 +340,7 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
         actorId: actor.id,
         card: old,
         slots: [{ playerId: actor.id, slot: action.slot }],
-        text: `${actor.name} takes the ${cardName(top)} from the discard and throws away ${cardName(old)}.`,
-      });
+      }, M.takeDiscard, { a: { p: actor.id }, top: { c: top }, old: { c: old } });
       endTurn(s, ctx);
       return done();
     }
@@ -352,7 +349,7 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
       const err = needTurn('drawn');
       if (err) return fail(err);
       const old = actor.hand[action.slot];
-      if (!old || !s.drawn) return fail('Choose one of your cards to swap.');
+      if (!old || !s.drawn) return fail(en('Choose one of your cards to swap.'));
       actor.hand[action.slot] = s.drawn;
       s.drawn = null;
       discardCard(s, old);
@@ -361,8 +358,7 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
         actorId: actor.id,
         card: old,
         slots: [{ playerId: actor.id, slot: action.slot }],
-        text: `${actor.name} keeps the drawn card and discards ${cardName(old)}.`,
-      });
+      }, M.swap, { a: { p: actor.id }, old: { c: old } });
       endTurn(s, ctx);
       return done();
     }
@@ -374,12 +370,7 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
       s.drawn = null;
       discardCard(s, c);
       const power = powerOf(c);
-      log(s, ctx, {
-        kind: 'discard',
-        actorId: actor.id,
-        card: c,
-        text: `${actor.name} discards ${cardName(c)}.`,
-      });
+      log(s, ctx, { kind: 'discard', actorId: actor.id, card: c }, M.discard, { a: { p: actor.id }, card: { c } });
       if (power) {
         s.phase = 'power';
         s.pendingPower = power;
@@ -392,7 +383,7 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
     case 'SKIP_POWER': {
       const err = needTurn('power');
       if (err) return fail(err);
-      log(s, ctx, { kind: 'skipPower', actorId: actor.id, text: `${actor.name} doesn't use the power.` });
+      log(s, ctx, { kind: 'skipPower', actorId: actor.id }, M.skipPower, { a: { p: actor.id } });
       endTurn(s, ctx);
       return done();
     }
@@ -400,33 +391,29 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
     case 'POWER': {
       // Either straight from the hand (the power card is used, THEN goes to the pile),
       // or after the power card was already discarded.
-      if (!isCurrent) return fail("It's not your turn.");
+      if (!isCurrent) return fail(en("It's not your turn."));
       const held = s.phase === 'drawn' ? s.drawn : null;
       const power = held ? powerOf(held) : s.phase === 'power' ? s.pendingPower : null;
-      if (!power) return fail('You cannot use a power now.');
+      if (!power) return fail(en('You cannot use a power now.'));
       s.drawn = null;
       if (power === 7 || power === 8) {
         const t = action.target;
         const c = t ? cardAt(s, t) : null;
-        if (!t || !c) return fail('Choose a card.');
-        if (power === 7 && t.playerId !== actor.id) return fail('The 7 lets you look at one of YOUR cards.');
-        if (power === 8 && t.playerId === actor.id) return fail("The 8 lets you look at an OPPONENT's card.");
+        if (!t || !c) return fail(en('Choose a card.'));
+        if (power === 7 && t.playerId !== actor.id) return fail(en('The 7 lets you look at one of YOUR cards.'));
+        if (power === 8 && t.playerId === actor.id) return fail(en("The 8 lets you look at an OPPONENT's card."));
         know(s, actor.id, c.id);
         log(s, ctx, {
           kind: 'power',
           actorId: actor.id,
           slots: [t],
           reveal: { to: [actor.id], cards: [{ ref: t, card: c }] },
-          text:
-            power === 7
-              ? `${actor.name} peeks at one of their own cards (7).`
-              : `${actor.name} peeks at one of ${nameOf(s, t.playerId)}'s cards (8).`,
-        });
+        }, power === 7 ? M.peek7 : M.peek8, { a: { p: actor.id }, t: { p: t.playerId } });
       } else if (power === 9) {
         const a = action.target;
         const b = action.target2;
-        if (!a || !b || !cardAt(s, a) || !cardAt(s, b)) return fail('Choose two cards.');
-        if (a.playerId === b.playerId) return fail('The two cards must belong to different players.');
+        if (!a || !b || !cardAt(s, a) || !cardAt(s, b)) return fail(en('Choose two cards.'));
+        if (a.playerId === b.playerId) return fail(en('The two cards must belong to different players.'));
         const pa = getPlayer(s, a.playerId)!;
         const pb = getPlayer(s, b.playerId)!;
         const ca = pa.hand[a.slot]!;
@@ -436,11 +423,10 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
           kind: 'power',
           actorId: actor.id,
           slots: [a, b],
-          text: `${actor.name} swaps a card of ${pa.name} with a card of ${pb.name} (9).`,
-        });
+        }, M.swap9, { a: { p: actor.id }, x: { p: pa.id }, y: { p: pb.id } });
       } else {
         const target = action.targetPlayerId ? getPlayer(s, action.targetPlayerId) : undefined;
-        if (!target) return fail('Choose a player.');
+        if (!target) return fail(en('Choose a player.'));
         const cards = target.hand.filter((c): c is Card => !!c);
         forgetEverywhere(s, new Set(cards.map((c) => c.id)));
         target.hand = shuffle(cards, ctx.rng).map((c) => ({ ...c, id: newId(s) }));
@@ -448,39 +434,38 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
           kind: 'power',
           actorId: actor.id,
           slots: target.hand.map((_, slot) => ({ playerId: target.id, slot })),
-          text: `${actor.name} shuffles ${target.id === actor.id ? 'their own' : `${target.name}'s`} cards (10).`,
-        });
+        }, target.id === actor.id ? M.shuffleOwn10 : M.shuffle10, { a: { p: actor.id }, t: { p: target.id } });
       }
       if (held) {
         discardCard(s, held);
-        log(s, ctx, { kind: 'discard', actorId: actor.id, card: held, text: `${actor.name} discards ${cardName(held)}.` });
+        log(s, ctx, { kind: 'discard', actorId: actor.id, card: held }, M.discard, { a: { p: actor.id }, card: { c: held } });
       }
       endTurn(s, ctx);
       return done();
     }
 
     case 'SNAP': {
-      if (!isPlayPhase(s) && s.phase !== 'lastCall') return fail('You cannot throw cards right now.');
+      if (!isPlayPhase(s) && s.phase !== 'lastCall') return fail(en('You cannot throw cards right now.'));
       const top = topDiscard(s);
-      if (!top) return fail('There is nothing on the discard pile yet.');
+      if (!top) return fail(en('There is nothing on the discard pile yet.'));
       const owner = getPlayer(s, action.target.playerId);
       const c = owner?.hand[action.target.slot];
       // Someone else threw (or moved) the card you were dragging before your throw arrived.
       if (action.cardId && c?.id !== action.cardId) {
         const thrownAlready = s.topBurned && top.id === action.cardId && !s.snap.open && s.snap.by !== actor.id;
-        if (!thrownAlready) return fail('That card has moved — throw cancelled.');
+        if (!thrownAlready) return fail(en('That card has moved — throw cancelled.'));
         log(s, ctx, {
           kind: 'snapSlow',
           actorId: actor.id,
           card: top,
-          text: `${actor.name} tried to throw the same ${cardName(top)} but ${nameOf(s, s.snap.by!)} was faster.`,
-        });
-        givePenalty(s, ctx, actor.id, 1, 'too slow', { reason: 'slow', byId: s.snap.by });
+        }, M.slowSame, { a: { p: actor.id }, card: { c: top }, by: { p: s.snap.by! } });
+        givePenalty(s, ctx, actor.id, 1, { reason: 'slow', byId: s.snap.by });
         return done();
       }
-      if (!owner || !c) return fail('Choose a card to throw.');
+      if (!owner || !c) return fail(en('Choose a card to throw.'));
       const ref = action.target;
-      const whose = owner.id === actor.id ? 'their' : `${owner.name}'s`;
+      const own = owner.id === actor.id;
+      const who = { a: { p: actor.id }, o: { p: owner.id }, card: { c } };
 
       if (c.rank === top.rank && s.snap.open) {
         owner.hand[ref.slot] = null;
@@ -492,9 +477,8 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
           actorId: actor.id,
           card: c,
           slots: [ref],
-          text: `${actor.name} throws ${whose} ${cardName(c)} on the ${cardName(top)}!`,
-        });
-        if (owner.id !== actor.id) givePenalty(s, ctx, owner.id, 2, `${actor.name} threw their card`, { reason: 'caught', byId: actor.id });
+        }, own ? M.snapOwn : M.snapOther, { ...who, top: { c: top } });
+        if (owner.id !== actor.id) givePenalty(s, ctx, owner.id, 2, { reason: 'caught', byId: actor.id });
         checkAutoPedro(s, ctx, owner.id);
         return done();
       }
@@ -508,8 +492,7 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
           actorId: actor.id,
           card: c,
           slots: [ref],
-          text: `${actor.name} throws another ${cardName(c)} too — double!`,
-        });
+        }, M.double, { a: { p: actor.id }, card: { c } });
         checkAutoPedro(s, ctx, owner.id);
         return done();
       }
@@ -523,9 +506,8 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
           card: c,
           slots: [ref],
           reveal,
-          text: `${actor.name} tried to throw ${whose} ${cardName(c)} but ${s.snap.by ? `${nameOf(s, s.snap.by)} was faster` : 'was too slow'} — it goes back.`,
-        });
-        givePenalty(s, ctx, actor.id, 1, 'too slow', { reason: 'slow', byId: s.snap.by });
+        }, s.snap.by ? (own ? M.slowOwnBy : M.slowOtherBy) : own ? M.slowOwn : M.slowOther, { ...who, ...(s.snap.by ? { by: { p: s.snap.by } } : {}) });
+        givePenalty(s, ctx, actor.id, 1, { reason: 'slow', byId: s.snap.by });
       } else {
         log(s, ctx, {
           kind: 'snapWrong',
@@ -533,9 +515,8 @@ export function apply(state: GameState, action: Action, ctx: Ctx): ApplyResult {
           card: c,
           slots: [ref],
           reveal,
-          text: `${actor.name} tried to throw ${whose} ${cardName(c)} on a ${cardName(top)} — wrong! It goes back.`,
-        });
-        givePenalty(s, ctx, actor.id, 2, 'wrong throw', { reason: 'wrong' });
+        }, own ? M.wrongOwn : M.wrongOther, { ...who, top: { c: top } });
+        givePenalty(s, ctx, actor.id, 2, { reason: 'wrong' });
       }
       return done();
     }

@@ -2,6 +2,7 @@ import type { Difficulty } from '../bots/bot';
 import { BOT_NAMES, GameRunner } from './runner';
 import type { GameConnection } from './connection';
 import type { Reaction } from '../online/protocol';
+import { t } from '../i18n';
 
 export const HUMAN_ID = 'you';
 
@@ -28,7 +29,7 @@ export class LocalGame extends GameRunner implements GameConnection {
     const names = setup.botNames?.length ? setup.botNames : [...BOT_NAMES].sort(() => Math.random() - 0.5);
     super(
       [
-        { id: HUMAN_ID, name: setup.playerName.trim() || 'You', isBot: false, avatar: setup.avatar },
+        { id: HUMAN_ID, name: setup.playerName.trim() || t('You'), isBot: false, avatar: setup.avatar },
         ...Array.from({ length: setup.bots }, (_, i) => ({ id: `bot${i + 1}`, name: names[i], isBot: true })),
       ],
       { limit: setup.limit },

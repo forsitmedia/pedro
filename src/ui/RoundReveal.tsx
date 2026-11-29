@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { cardName, cardValue } from '../engine/cards';
+import { cardValue } from '../engine/cards';
+import { t as tx } from '../i18n';
+import { cardLabel, isDefaultYou } from '../i18n/events';
 import { getPlayer } from '../engine/engine';
 import type { GameState, RoundResult } from '../engine/types';
 import { CardView } from './CardView';
@@ -48,7 +50,8 @@ export function RoundReveal({
   const prefs = usePrefs();
   const over = s.phase === 'gameOver';
   const results = s.results ?? [];
-  const nameOf = (id: string) => (id === meId && getPlayer(s, id)?.name === 'You' ? 'You' : (getPlayer(s, id)?.name ?? '?'));
+  const nameOf = (id: string) => getPlayer(s, id)?.name ?? '?';
+  const isYou = (id: string) => id === meId && isDefaultYou(nameOf(id));
 
   // The Pedro caller shows first, then the others in seat order.
   const order: RoundResult[] = useMemo(() => {
@@ -143,7 +146,7 @@ export function RoundReveal({
           {isWinner && <Icon name="crown" size="1.1em" />}
           <Avatar code={avatarFor(p)} size="1.6em" bot={p.isBot} mood={moodOf?.(p.id)} />
           {nameOf(playerId)}
-          {isCaller && <span className="badge badge--pedro">called Pedro</span>}
+          {isCaller && <span className="badge badge--pedro">{tx('called Pedro')}</span>}
         </div>
         {moodOf?.(p.id) && <ReactionPop code={avatarFor(p)} mood={moodOf(p.id)!} bot={p.isBot} />}
         <div className="reveal-body">
@@ -152,16 +155,16 @@ export function RoundReveal({
               if (!c) return <CardView key={`e${slot}`} card={null} faceUp={false} empty style={gridPos(slot)} />;
               j++;
               const card = r.cards[j] ?? c;
-              return <CardView key={card.id} card={card} faceUp={flipped(i, j)} title={cardName(card)} style={gridPos(slot)} />;
+              return <CardView key={card.id} card={card} faceUp={flipped(i, j)} title={cardLabel(card)} style={gridPos(slot)} />;
             })}
           </div>
           <div className="reveal-score">
             <span key={running} className="reveal-sum">
               {started ? running : '?'}
             </span>
-            {r.cards.length === 0 && <span className="reveal-empty">no cards!</span>}
+            {r.cards.length === 0 && <span className="reveal-empty">{tx('no cards!')}</span>}
             {verdict && isCaller && (
-              <span className={`reveal-stamp ${pedroFailed ? 'is-bad' : 'is-good'}`}>{pedroFailed ? `+${r.penalty} PEDRO FAILED` : '✓ PEDRO!'}</span>
+              <span className={`reveal-stamp ${pedroFailed ? 'is-bad' : 'is-good'}`}>{pedroFailed ? tx('+{n} PEDRO FAILED', { n: r.penalty }) : '✓ PEDRO!'}</span>
             )}
           </div>
         </div>
@@ -170,18 +173,24 @@ export function RoundReveal({
   };
 
   return (
-    <div className="reveal-screen" role="dialog" aria-label={`Round ${s.round} results`}>
+    <div className="reveal-screen" role="dialog" aria-label={tx('Round {n} results', { n: s.round })}>
       {(stage === 'reveal' || stage === 'winner') && (
         <div className="reveal">
           <header className="reveal-head">
-            <h2>Round {s.round} — show your cards!</h2>
+            <h2>{tx('Round {n} — show your cards!', { n: s.round })}</h2>
             {s.pedro && (
               <p className="reveal-caller">
-                {s.pedro.auto ? `${nameOf(s.pedro.callerId)} ran out of cards` : `${nameOf(s.pedro.callerId)} called Pedro`}
+                {isYou(s.pedro.callerId)
+                  ? s.pedro.auto
+                    ? tx('You ran out of cards')
+                    : tx('You called Pedro')
+                  : s.pedro.auto
+                    ? tx('{name} ran out of cards', { name: nameOf(s.pedro.callerId) })
+                    : tx('{name} called Pedro', { name: nameOf(s.pedro.callerId) })}
               </p>
             )}
             <button className="btn reveal-skip" onClick={() => setDone(over ? steps.findIndex((x) => x.kind === 'champion') + 1 : steps.length)}>
-              Skip ▸
+              {tx('Skip')} ▸
             </button>
           </header>
           <div className="reveal-table">
@@ -193,7 +202,7 @@ export function RoundReveal({
 
       {stage === 'winner' && (
         <button className="reveal-splash" onClick={() => setDone(steps.findIndex((x) => x.kind === 'winner') + 1)}>
-          <span className="reveal-splash-kicker">Round {s.round} winner</span>
+          <span className="reveal-splash-kicker">{tx('Round {n} winner', { n: s.round })}</span>
           <span className="splash-avatars">
             {roundWinners.map((r) => (
               <Avatar key={r.playerId} code={avatarFor(getPlayer(s, r.playerId) ?? { name: '' })} size="100%" bot={getPlayer(s, r.playerId)?.isBot} mood={moodOf?.(r.playerId)} />
@@ -201,10 +210,12 @@ export function RoundReveal({
           </span>
           <span className="reveal-splash-name">{roundWinners.map((r) => nameOf(r.playerId)).join(' & ')}</span>
           <span className="reveal-splash-sub">
-            with {bestRound} point{Math.abs(bestRound) === 1 ? '' : 's'}
-            {caller && pedroFailed && ` · ${nameOf(caller.playerId) === 'You' ? 'Your' : `${nameOf(caller.playerId)}'s`} Pedro failed: +${caller.penalty}`}
+            {Math.abs(bestRound) === 1 ? tx('with {n} point', { n: bestRound }) : tx('with {n} points', { n: bestRound })}
+            {caller &&
+              pedroFailed &&
+              ` · ${isYou(caller.playerId) ? tx('Your Pedro failed: +{n}', { n: caller.penalty }) : tx("{name}'s Pedro failed: +{n}", { name: nameOf(caller.playerId), n: caller.penalty })}`}
           </span>
-          <span className="reveal-tap">tap to continue</span>
+          <span className="reveal-tap">{tx('tap to continue')}</span>
         </button>
       )}
 
@@ -225,22 +236,28 @@ export function RoundReveal({
               />
             ))}
           </span>
-          <span className="reveal-splash-kicker">The Pedro Championship</span>
+          <span className="reveal-splash-kicker">{tx('The Pedro Championship')}</span>
           <span className="reveal-cup" aria-hidden>
             <Icon name="trophy" size="100%" />
             {champions[0] && <Avatar code={avatarFor(champions[0])} size="42%" className="cup-avatar" bot={champions[0].isBot} mood={moodOf?.(champions[0].id)} />}
           </span>
           <span className="reveal-splash-name">{champions.map((p) => nameOf(p.id)).join(' & ')}</span>
           <span className="reveal-splash-sub">
-            {champions.length > 1 ? 'share the title' : 'is the champion'} with {champions[0].total} point{champions[0].total === 1 ? '' : 's'}
+            {champions.length > 1
+              ? champions[0].total === 1
+                ? tx('share the title with {n} point', { n: champions[0].total })
+                : tx('share the title with {n} points', { n: champions[0].total })
+              : champions[0].total === 1
+                ? tx('is the champion with {n} point', { n: champions[0].total })
+                : tx('is the champion with {n} points', { n: champions[0].total })}
           </span>
-          <span className="reveal-tap">tap to see the final scores</span>
+          <span className="reveal-tap">{tx('tap to see the final scores')}</span>
         </button>
       )}
 
       {stage === 'table' && (
         <div className="standings">
-          <h2>{over ? <><Icon name="trophy" size="1.2em" /> {champions.map((p) => nameOf(p.id)).join(' & ')} — Pedro champion{champions.length > 1 ? 's' : ''}!</> : `After round ${s.round}`}</h2>
+          <h2>{over ? <><Icon name="trophy" size="1.2em" /> {champions.length > 1 ? tx('{names} — Pedro champions!', { names: champions.map((p) => nameOf(p.id)).join(' & ') }) : tx('{name} — Pedro champion!', { name: nameOf(champions[0].id) })}</> : tx('After round {n}', { n: s.round })}</h2>
           <div className="standings-list">
             {[...results]
               .sort((a, b) => a.total - b.total)
@@ -255,7 +272,7 @@ export function RoundReveal({
                     {r.cards.length
                       ? r.cards.map((c) => (
                           <span key={c.id} className={`mini ${c.suit === 'H' || c.suit === 'D' ? 'is-red' : ''}`}>
-                            {cardName(c)}
+                            {cardLabel(c)}
                           </span>
                         ))
                       : '—'}
@@ -276,20 +293,20 @@ export function RoundReveal({
                   {restartLabel}
                 </button>
                 <button className="btn" onClick={onExit}>
-                  Menu
+                  {tx('Menu')}
                 </button>
               </>
             ) : s.nextReady?.[meId] ? (
               <p className="standings-wait">
-                ✓ You're ready — waiting for {waitingFor.join(', ')}
-                {deadline !== null && ` · next round in ${deadline}s`}
+                ✓ {tx("You're ready — waiting for {names}", { names: waitingFor.join(', ') })}
+                {deadline !== null && ` · ${tx('next round in {n}s', { n: deadline })}`}
               </p>
             ) : (
               <>
                 <button className="btn btn--primary" onClick={onNext}>
-                  Ready for the next round
+                  {tx('Ready for the next round')}
                 </button>
-                {deadline !== null && <p className="standings-wait">Starts on its own in {deadline}s</p>}
+                {deadline !== null && <p className="standings-wait">{tx('Starts on its own in {n}s', { n: deadline })}</p>}
               </>
             )}
           </div>

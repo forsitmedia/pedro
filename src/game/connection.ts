@@ -1,5 +1,5 @@
 import type { Action, GameState } from '../engine/types';
-import type { Reaction } from '../online/protocol';
+import type { ChatLine, Reaction } from '../online/protocol';
 
 /** What the game table needs, whether the game runs in this browser or on the server. */
 export interface GameConnection {
@@ -22,6 +22,11 @@ export interface GameConnection {
   /** Show a reaction (laugh, cry…) on your avatar, for everyone at the table. */
   react?(r: Reaction): void;
   onReact?(fn: (playerId: string, r: Reaction) => void): () => void;
+  /** Online: the table chat. */
+  say?(text: string): void;
+  getChat?(): ChatLine[];
+  /** Called with each new line (already in getChat()). */
+  onChat?(fn: (line: ChatLine) => void): () => void;
   /** Online: good news for you ("Friend request sent"). */
   onInfo?(fn: (message: string) => void): () => void;
 }

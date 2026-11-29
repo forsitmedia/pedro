@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { en } from '../../i18n/mark';
 
 /**
  * Player avatars: our own little characters. An avatar is stored as a short code
@@ -8,16 +9,16 @@ import type { ReactNode } from 'react';
 export const SPECIES = ['frog', 'cat', 'fox', 'bear', 'panda', 'bunny', 'alien', 'axolotl', 'capy', 'ghost'] as const;
 export type Species = (typeof SPECIES)[number];
 export const SPECIES_LABEL: Record<Species, string> = {
-  frog: 'Frog',
-  cat: 'Cat',
-  fox: 'Fox',
-  bear: 'Bear',
-  panda: 'Panda',
-  bunny: 'Bunny',
-  alien: 'Alien',
-  axolotl: 'Axolotl',
-  capy: 'Capybara',
-  ghost: 'Ghost',
+  frog: en('Frog'),
+  cat: en('Cat'),
+  fox: en('Fox'),
+  bear: en('Bear'),
+  panda: en('Panda'),
+  bunny: en('Bunny'),
+  alien: en('Alien'),
+  axolotl: en('Axolotl'),
+  capy: en('Capybara'),
+  ghost: en('Ghost'),
 };
 
 export const BG_COLORS = ['#ffcc33', '#ff7a59', '#ff8fc7', '#b18cff', '#6ec6ff', '#5ee6a0', '#f4ead5', '#2b2d42'];
@@ -25,13 +26,13 @@ export const BG_COLORS = ['#ffcc33', '#ff7a59', '#ff8fc7', '#b18cff', '#6ec6ff',
 export const ACCESSORIES = ['none', 'cap', 'beanie', 'crown', 'flower', 'shades', 'headphones'] as const;
 export type Accessory = (typeof ACCESSORIES)[number];
 export const ACCESSORY_LABEL: Record<Accessory, string> = {
-  none: 'Nothing',
-  cap: 'Cap',
-  beanie: 'Beanie',
-  crown: 'Crown',
-  flower: 'Flower',
-  shades: 'Shades',
-  headphones: 'Headphones',
+  none: en('Nothing'),
+  cap: en('Cap'),
+  beanie: en('Beanie'),
+  crown: en('Crown'),
+  flower: en('Flower'),
+  shades: en('Shades'),
+  headphones: en('Headphones'),
 };
 
 export interface AvatarParts {

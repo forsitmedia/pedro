@@ -16,6 +16,8 @@ import { Icon, IconButton } from './art/Icon';
 import { AvatarMaker, SettingsPanel, TableBackdrop } from './Personalize';
 import { getProfile, useProfile } from './profile';
 import { BOT_NAMES } from '../game/runner';
+import { t } from '../i18n';
+import { usePrefs } from './prefs';
 
 const SETUP_KEY = 'pedro.setup';
 
@@ -49,6 +51,8 @@ function roomFromUrl(): RoomRoute | null {
 const shuffledBots = () => [...BOT_NAMES].sort(() => Math.random() - 0.5);
 
 export function App() {
+  // Changing the language re-draws everything.
+  usePrefs();
   const [botNames, setBotNames] = useState(shuffledBots);
   const [setup, setSetup] = useState<LocalSetup>(loadSetup);
   const [room, setRoom] = useState<RoomRoute | null>(roomFromUrl);
@@ -155,43 +159,43 @@ export function App() {
             PEDRO <Icon name="flag" size={40} className="flag" />
           </h1>
           <div className="topbar-right">
-            <IconButton icon="gear" label="Settings: table, deck, sound" onClick={() => setShowSettings(true)} />
+            <IconButton icon="gear" label={t('Settings: table, deck, sound, language')} onClick={() => setShowSettings(true)} />
             <button className="howto-btn" onClick={() => setShowRules(true)}>
-              <Icon name="help" size={20} /> How to play
+              <Icon name="help" size={20} /> {t('How to play')}
             </button>
           </div>
         </header>
 
         <main className="home-grid">
           <section className="panel profile-panel">
-            <button className="profile-avatar" onClick={() => setMaker('edit')} aria-label="Edit your avatar">
+            <button className="profile-avatar" onClick={() => setMaker('edit')} aria-label={t('Edit your avatar')}>
               <Avatar code={profile.avatar} size="100%" />
               <span className="profile-edit">
                 <Icon name="edit" size={16} />
               </span>
             </button>
-            <h2 className="profile-name">{name || 'Who are you?'}</h2>
+            <h2 className="profile-name">{name || t('Who are you?')}</h2>
             <button className="btn btn--small" onClick={() => setMaker('edit')}>
-              Edit player
+              {t('Edit player')}
             </button>
             {name && <MyLevel />}
             <div className="stats">
-              <Stat label="Games" value={st.games} />
-              <Stat label="Wins" value={st.wins} />
-              <Stat label="Rounds won" value={st.roundWins} />
-              <Stat label="Pedros ✓" value={`${st.pedroWins}/${st.pedroCalls}`} />
-              <Stat label="Best round" value={st.bestRound ?? '—'} />
-              <Stat label="Win rate" value={st.games ? `${Math.round((st.wins / st.games) * 100)}%` : '—'} />
+              <Stat label={t('Games')} value={st.games} />
+              <Stat label={t('Wins')} value={st.wins} />
+              <Stat label={t('Rounds won')} value={st.roundWins} />
+              <Stat label={t('Pedros ✓')} value={`${st.pedroWins}/${st.pedroCalls}`} />
+              <Stat label={t('Best round')} value={st.bestRound ?? '—'} />
+              <Stat label={t('Win rate')} value={st.games ? `${Math.round((st.wins / st.games) * 100)}%` : '—'} />
             </div>
-            <p className="muted small">Your stats are saved on this device.</p>
+            <p className="muted small">{t('Your stats are saved on this device.')}</p>
           </section>
 
           <section className="panel play-panel">
-            <h2>Play vs computer</h2>
-            <p className="muted">Lowest total wins — if you remember your cards.</p>
+            <h2>{t('Play vs computer')}</h2>
+            <p className="muted">{t('Lowest total wins — if you remember your cards.')}</p>
             <div className="setup-grid">
               <div className="field">
-                <span>Opponents</span>
+                <span>{t('Opponents')}</span>
                 <div className="seg">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} className={setup.bots === n ? 'on' : ''} onClick={() => setSetup({ ...setup, bots: n })}>
@@ -201,31 +205,31 @@ export function App() {
                 </div>
               </div>
               <div className="field">
-                <span>Difficulty</span>
+                <span>{t('Difficulty')}</span>
                 <div className="seg">
                   {(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => (
                     <button key={d} className={setup.difficulty === d ? 'on' : ''} onClick={() => setSetup({ ...setup, difficulty: d })}>
-                      {d}
+                      {t(d)}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="field">
-                <span>Game length</span>
+                <span>{t('Game length')}</span>
                 <div className="seg">
                   {[30, 50, 80, null].map((l) => (
                     <button key={String(l)} className={setup.limit === l ? 'on' : ''} onClick={() => setSetup({ ...setup, limit: l })}>
-                      {l === null ? 'One round' : `to ${l}`}
+                      {l === null ? t('One round') : t('to {n}', { n: l })}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="field">
-                <span>Move history</span>
+                <span>{t('Move history')}</span>
                 <div className="seg">
                   {[true, false].map((v) => (
                     <button key={String(v)} className={setup.showLog === v ? 'on' : ''} onClick={() => setSetup({ ...setup, showLog: v })}>
-                      {v ? 'Show' : 'Hide (pure memory)'}
+                      {v ? t('Show') : t('Hide (pure memory)')}
                     </button>
                   ))}
                 </div>
@@ -233,13 +237,13 @@ export function App() {
             </div>
             <div className="opponents-preview" aria-hidden>
               <Avatar code={profile.avatar} size={44} ring />
-              <span className="vs">vs</span>
+              <span className="vs">{t('vs')}</span>
               {botNames.slice(0, setup.bots).map((n) => (
                 <Avatar key={n} code={avatarFor({ name: n })} size={38} bot />
               ))}
             </div>
             <button className="btn btn--primary btn--big" onClick={start}>
-              Play
+              {t('Play')}
             </button>
           </section>
 

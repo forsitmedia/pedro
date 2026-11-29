@@ -1,4 +1,5 @@
 import type { Difficulty } from '../bots/bot';
+import { en } from '../i18n/mark';
 import type { Action, GameState } from '../engine/types';
 
 /** Messages between a player's browser and the room on the server. */
@@ -45,6 +46,16 @@ export const DEFAULT_SETTINGS: RoomSettings = {
 /** Reactions players can send at the table. */
 export type Reaction = 'laugh' | 'cry' | 'angry' | 'aura';
 export const REACTIONS: Reaction[] = ['laugh', 'cry', 'angry', 'aura'];
+
+/** One line of the table chat (rude words already turned into asterisks by the server). */
+export interface ChatLine {
+  id: number;
+  seatId: string;
+  name: string;
+  text: string;
+  at: number;
+}
+export const CHAT_MAX_CHARS = 140;
 
 export interface SeatInfo {
   id: string;
@@ -125,11 +136,11 @@ export interface League {
 }
 
 export const LEAGUES: League[] = [
-  { id: 'bronze', name: 'Bronze', from: 1, color: '#d08a52' },
-  { id: 'silver', name: 'Silver', from: 5, color: '#c9d3e0' },
-  { id: 'gold', name: 'Gold', from: 10, color: '#ffcc33' },
-  { id: 'diamond', name: 'Diamond', from: 16, color: '#7cf0ff' },
-  { id: 'legend', name: 'Pedro Legend', from: 25, color: '#ff8fc7' },
+  { id: 'bronze', name: en('Bronze'), from: 1, color: '#d08a52' },
+  { id: 'silver', name: en('Silver'), from: 5, color: '#c9d3e0' },
+  { id: 'gold', name: en('Gold'), from: 10, color: '#ffcc33' },
+  { id: 'diamond', name: en('Diamond'), from: 16, color: '#7cf0ff' },
+  { id: 'legend', name: en('Pedro Legend'), from: 25, color: '#ff8fc7' },
 ];
 
 /**
@@ -273,6 +284,7 @@ export type ClientMsg =
     }
   | { t: 'admit'; id: string; ok: boolean }
   | { t: 'react'; r: Reaction }
+  | { t: 'chat'; text: string }
   /** Send a friend request to the player in this seat. */
   | { t: 'friend'; seatId: string }
   | { t: 'settings'; settings: RoomSettings; visibility?: Visibility }
@@ -288,6 +300,8 @@ export type ServerMsg =
   | { t: 'error'; message: string; fatal?: boolean }
   /** Someone at the table reacted. */
   | { t: 'react'; seatId: string; r: Reaction }
+  /** New chat lines (on joining: the last ones, so you can catch up). */
+  | { t: 'chat'; lines: ChatLine[] }
   /** Good news for you only ("Friend request sent"). */
   | { t: 'info'; message: string }
   /** You knocked at a private table: waiting for the host. */

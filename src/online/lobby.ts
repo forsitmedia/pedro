@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { en } from '../i18n/mark';
 import { getIdentity, resetIdentity } from './identity';
 import type { Board, LobbyClientMsg, LobbyMsg, LobbySnapshot, MeInfo, PlayerCard, PlayerProfile, Visibility } from './protocol';
 
@@ -203,7 +204,7 @@ export function useLobby(): LobbyData {
 /** Ask the lobby for a quick-match table to sit at. */
 export async function findQuickMatch(): Promise<string> {
   const res = await fetch('/api/lobby/quick', { method: 'POST' });
-  if (!res.ok) throw new Error('Quick match is not available right now.');
+  if (!res.ok) throw new Error(en('Quick match is not available right now.'));
   const { code } = (await res.json()) as { code: string };
   return code;
 }

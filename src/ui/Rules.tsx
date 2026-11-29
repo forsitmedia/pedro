@@ -3,6 +3,7 @@ import type { Card } from '../engine/types';
 import { Avatar } from './art/Avatar';
 import { Icon } from './art/Icon';
 import { CardView } from './CardView';
+import { rich, t } from '../i18n';
 
 /**
  * "How to play": each rule explained step by step, with real cards and little looping
@@ -52,9 +53,9 @@ function Flip({ card, anim, className = '' }: { card: Card; anim: string; classN
 function Captions({ items, anim }: { items: string[]; anim: string }) {
   return (
     <div className={`demo-captions ${anim}`}>
-      {items.map((t, i) => (
+      {items.map((text, i) => (
         <span key={i} className={`demo-caption demo-caption--${i + 1}`}>
-          <b>{i + 1}</b> {t}
+          <b>{i + 1}</b> {text}
         </span>
       ))}
     </div>
@@ -93,7 +94,7 @@ function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
       <div className="demo-stage demo-turn">
         <span className="demo-slot demo-slot--deck">
           <Back />
-          <small>Deck</small>
+          <small>{t('Deck')}</small>
         </span>
         <span className="demo-slot demo-slot--pile">
           {from === 'pile' ? (
@@ -103,7 +104,7 @@ function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
           ) : (
             <span className="demo-ghost" />
           )}
-          <small>Pile</small>
+          <small>{t('Pile')}</small>
         </span>
         <span className="demo-slot demo-slot--hand">
           <span className="demo-hand demo-hand--small">
@@ -120,7 +121,7 @@ function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
               <Back />
             </span>
           </span>
-          <small>Your 4 cards</small>
+          <small>{t('Your 4 cards')}</small>
         </span>
         <span className="demo-move demo-move--in">
           <Face card={drawn} />
@@ -134,8 +135,8 @@ function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
         anim="caps-turn"
         items={
           from === 'deck'
-            ? ['Tap the deck', 'Only you see the card: a 2!', 'Tap the card to replace', 'The 2 goes in, your old 9 goes to the pile']
-            : ['Tap the pile (everyone sees it)', 'You want that 3 — but you must swap it', 'Tap the card to replace', 'The 3 goes in, your old Q goes to the pile']
+            ? [t('Tap the deck'), t('Only you see the card: a 2!'), t('Tap the card to replace'), t('The 2 goes in, your old 9 goes to the pile')]
+            : [t('Tap the pile (everyone sees it)'), t('You want that 3 — but you must swap it'), t('Tap the card to replace'), t('The 3 goes in, your old Q goes to the pile')]
         }
       />
     </div>
@@ -145,20 +146,20 @@ function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
 export function Rules({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal rules rules--visual" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="How to play">
-        <button className="icon-btn icon-btn--small sheet-close" onClick={onClose} aria-label="Close">
+      <div className="modal rules rules--visual" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('How to play')}>
+        <button className="icon-btn icon-btn--small sheet-close" onClick={onClose} aria-label={t('Close')}>
           <Icon name="close" size="55%" />
         </button>
-        <h2 className="rules-title">How to play Pedro</h2>
+        <h2 className="rules-title">{t('How to play Pedro')}</h2>
         <p className="rules-intro">
-          Pedro is an Argentinian card game. Each round, the goal is to finish with the <b>fewest points</b> in your hand. Your cards lie
-          face down, so you need a good memory — and some cheek: swap cards, peek, throw, and call <b>Pedro!</b> when you think you're the
-          lowest.
+          {rich(
+            "Pedro is an Argentinian card game. Each round, the goal is to finish with the <b>fewest points</b> in your hand. Your cards lie face down, so you need a good memory — and some cheek: swap cards, peek, throw, and call <b>Pedro!</b> when you think you're the lowest.",
+          )}
         </p>
 
         <Section
           n={1}
-          title="Every card is worth points"
+          title={t('Every card is worth points')}
           demo={
             <div className="demo-values">
               {VALUES.map(([card, v]) => (
@@ -170,29 +171,18 @@ export function Rules({ onClose }: { onClose: () => void }) {
             </div>
           }
         >
-          <p>At the end of a round you add up the cards in your hand. Low is good, high is bad.</p>
+          <p>{t('At the end of a round you add up the cards in your hand. Low is good, high is bad.')}</p>
           <ul className="rule-list">
-            <li>
-              <b>
-                Red King (<span className="suit-red">♥ ♦</span>) = −1
-              </b>{' '}
-              — the best card in the game
-            </li>
-            <li>
-              <b>Joker = 0</b>
-            </li>
-            <li>
-              <b>Ace = 1</b>, number cards = their number (2 to 10)
-            </li>
-            <li>
-              <b>J = 11, Q = 12, Black King (♠ ♣) = 13</b> — the worst card
-            </li>
+            <li>{rich('<b>Red King (<red>♥ ♦</red>) = −1</b> — the best card in the game', null, { red: (c) => <span className="suit-red">{c}</span> })}</li>
+            <li>{rich('<b>Joker = 0</b>')}</li>
+            <li>{rich('<b>Ace = 1</b>, number cards = their number (2 to 10)')}</li>
+            <li>{rich('<b>J = 11, Q = 12, Black King (♠ ♣) = 13</b> — the worst card')}</li>
           </ul>
         </Section>
 
         <Section
           n={2}
-          title="The start: look at 2 of your cards"
+          title={t('The start: look at 2 of your cards')}
           demo={
             <div className="demo-peek">
               <div className="demo-stage demo-peek-stage">
@@ -204,48 +194,49 @@ export function Rules({ onClose }: { onClose: () => void }) {
                 </span>
                 <Pointer className="demo-pointer--peek" />
               </div>
-              <Captions anim="caps-peek" items={['Tap 2 of your cards', 'Memorize them: a 2 and a Red King (−1)!', 'They turn face down again']} />
+              <Captions anim="caps-peek" items={[t('Tap 2 of your cards'), t('Memorize them: a 2 and a Red King (−1)!'), t('They turn face down again')]} />
             </div>
           }
         >
           <p>
-            Everyone gets <b>4 cards face down</b>, in a square. At the very start you tap <b>2 of them</b> to look — you see them for a
-            few seconds, then they're hidden for good.
+            {rich(
+              "Everyone gets <b>4 cards face down</b>, in a square. At the very start you tap <b>2 of them</b> to look — you see them for a few seconds, then they're hidden for good.",
+            )}
           </p>
-          <p className="muted">The other 2 you don't know yet. Remembering what's where is half the game.</p>
+          <p className="muted">{t("The other 2 you don't know yet. Remembering what's where is half the game.")}</p>
         </Section>
 
-        <Section n={3} title="Your turn: draw and swap" demo={<SwapDemo from="deck" />}>
+        <Section n={3} title={t('Your turn: draw and swap')} demo={<SwapDemo from="deck" />}>
           <p>
-            Tap the <b>deck</b> to draw. Only you see the card. Then choose:
+            {rich('Tap the <b>deck</b> to draw. Only you see the card. Then choose:')}
           </p>
           <ul className="rule-list">
             <li>
-              <b>Swap it:</b> tap one of your 4 cards. The new card takes its place face down — <b>nobody else sees it</b>. The old
-              card goes face up onto the pile, so everyone sees only the card you get rid of.
+              {rich(
+                '<b>Swap it:</b> tap one of your 4 cards. The new card takes its place face down — <b>nobody else sees it</b>. The old card goes face up onto the pile, so everyone sees only the card you get rid of.',
+              )}
             </li>
-            <li>
-              <b>Or throw it away:</b> tap the pile, and your cards stay as they are.
-            </li>
+            <li>{rich('<b>Or throw it away:</b> tap the pile, and your cards stay as they are.')}</li>
           </ul>
-          <p className="muted">Tip: swap away your high cards — or the ones you don't know.</p>
+          <p className="muted">{t("Tip: swap away your high cards — or the ones you don't know.")}</p>
         </Section>
 
-        <Section n={4} title="…or take the card on the pile" demo={<SwapDemo from="pile" />}>
+        <Section n={4} title={t('…or take the card on the pile')} demo={<SwapDemo from="pile" />}>
           <p>
-            Instead of drawing, you can take the <b>top card of the pile</b> — everyone can see it, so you know exactly what you get. But
-            then you <b>must swap it</b> with one of your cards.
+            {rich(
+              'Instead of drawing, you can take the <b>top card of the pile</b> — everyone can see it, so you know exactly what you get. But then you <b>must swap it</b> with one of your cards.',
+            )}
           </p>
           <p className="muted">
-            A card that was thrown (burned <Icon name="fire" size={14} />) can't be taken.
+            {rich("A card that was thrown (burned <fire/>) can't be taken.", null, { fire: () => <Icon name="fire" size={14} /> })}
           </p>
         </Section>
 
-        <Section n={5} title="Power cards: 7, 8, 9, 10">
+        <Section n={5} title={t('Power cards: 7, 8, 9, 10')}>
           <p>
-            If you <b>draw</b> a 7, 8, 9 or 10 from the deck you can use its <b>power</b> instead of keeping it — it then goes on the
-            pile. It's optional: you can also keep it like a normal card. A power card taken from the pile, or already in your hand, has
-            no power.
+            {rich(
+              "If you <b>draw</b> a 7, 8, 9 or 10 from the deck you can use its <b>power</b> instead of keeping it — it then goes on the pile. It's optional: you can also keep it like a normal card. A power card taken from the pile, or already in your hand, has no power.",
+            )}
           </p>
           <div className="powers">
             <div className="power">
@@ -254,8 +245,8 @@ export function Rules({ onClose }: { onClose: () => void }) {
                 <span className="power-arrow">→</span>
                 <Flip card={c(4, 'S')} anim="power-peek" className="is-mine" />
               </div>
-              <b>7 · Look at one of yours</b>
-              <span>Tap one of your cards: you see it for a moment. Useful for the 2 cards you didn't look at when the game started.</span>
+              <b>{t('7 · Look at one of yours')}</b>
+              <span>{t("Tap one of your cards: you see it for a moment. Useful for the 2 cards you didn't look at when the game started.")}</span>
             </div>
             <div className="power">
               <div className="power-demo">
@@ -266,8 +257,8 @@ export function Rules({ onClose }: { onClose: () => void }) {
                   <Flip card={c(12, 'C')} anim="power-peek" />
                 </span>
               </div>
-              <b>8 · Spy on a rival</b>
-              <span>Tap someone else's card: only you see it. Remember it — knowing a rival's card will be very useful later (see section 6).</span>
+              <b>{t('8 · Spy on a rival')}</b>
+              <span>{t("Tap someone else's card: only you see it. Remember it — knowing a rival's card will be very useful later (see section 6).")}</span>
             </div>
             <div className="power">
               <div className="power-demo">
@@ -282,8 +273,8 @@ export function Rules({ onClose }: { onClose: () => void }) {
                   </span>
                 </span>
               </div>
-              <b>9 · Blind swap</b>
-              <span>Tap two cards of two different players (one can be yours). They swap places — nobody sees them. Give away a bad card!</span>
+              <b>{t('9 · Blind swap')}</b>
+              <span>{t('Tap two cards of two different players (one can be yours). They swap places — nobody sees them. Give away a bad card!')}</span>
             </div>
             <div className="power">
               <div className="power-demo">
@@ -296,20 +287,20 @@ export function Rules({ onClose }: { onClose: () => void }) {
                   <Back />
                 </span>
               </div>
-              <b>10 · Shuffle a hand</b>
-              <span>Tap a player (you too): their cards get mixed up, so they don't know which is which anymore.</span>
+              <b>{t('10 · Shuffle a hand')}</b>
+              <span>{t("Tap a player (you too): their cards get mixed up, so they don't know which is which anymore.")}</span>
             </div>
           </div>
         </Section>
 
         <Section
           n={6}
-          title="Throw a matching card — anytime"
+          title={t('Throw a matching card — anytime')}
           demo={
             <div className="demo-stage demo-throw">
               <span className="demo-slot">
                 <Face card={c(6, 'C')} />
-                <small>Pile</small>
+                <small>{t('Pile')}</small>
               </span>
               <span className="demo-throw-card">
                 <Face card={c(6, 'H')} />
@@ -322,37 +313,38 @@ export function Rules({ onClose }: { onClose: () => void }) {
           }
         >
           <p>
-            Whenever a card lands on the pile, <b>anyone</b> can throw a card of the same value on top of it — even when it's not your
-            turn. Example: someone discards a 6 and you know you have a 6 → drag it onto the pile, fast!
+            {rich(
+              "Whenever a card lands on the pile, <b>anyone</b> can throw a card of the same value on top of it — even when it's not your turn. Example: someone discards a 6 and you know you have a 6 → drag it onto the pile, fast!",
+            )}
           </p>
           <ul className="outcomes">
             <li>
-              <span className="chip chip--good">Your own card</span> one card less for you
+              <span className="chip chip--good">{t('Your own card')}</span> {t('one card less for you')}
             </li>
             <li>
-              <span className="chip chip--good">Double</span> first with your own 6? Throw your other 6 too
+              <span className="chip chip--good">{t('Double')}</span> {t('first with your own 6? Throw your other 6 too')}
             </li>
             <li>
-              <span className="chip chip--mean">A rival's card</span> you remembered their 6? Throw it: they get +2 cards
+              <span className="chip chip--mean">{t("A rival's card")}</span> {t('you remembered their 6? Throw it: they get +2 cards')}
             </li>
             <li>
-              <span className="chip chip--bad">Wrong card</span> it goes back (now everyone saw it) and you get +2 cards
+              <span className="chip chip--bad">{t('Wrong card')}</span> {t('it goes back (now everyone saw it) and you get +2 cards')}
             </li>
             <li>
-              <span className="chip chip--bad">Too slow</span> someone was faster: your card goes back, +1 card
+              <span className="chip chip--bad">{t('Too slow')}</span> {t('someone was faster: your card goes back, +1 card')}
             </li>
             <li>
               <span className="chip">
-                <Icon name="fire" size={12} /> Burned
+                <Icon name="fire" size={12} /> {t('Burned')}
               </span>
-              a thrown card can't be taken from the pile
+              {t("a thrown card can't be taken from the pile")}
             </li>
           </ul>
         </Section>
 
         <Section
           n={7}
-          title="Call PEDRO! to end the round"
+          title={t('Call PEDRO! to end the round')}
           demo={
             <div className="demo-pedro">
               <span className="demo-pedro-btn">PEDRO!</span>
@@ -361,20 +353,19 @@ export function Rules({ onClose }: { onClose: () => void }) {
         >
           <ol className="steps">
             <li>
-              When you think <b>your total is the lowest</b>, press <b>PEDRO!</b> at the start of your turn (before drawing).
+              {rich('When you think <b>your total is the lowest</b>, press <b>PEDRO!</b> at the start of your turn (before drawing).')}
             </li>
-            <li>You still play that turn, then everyone else plays one last turn.</li>
+            <li>{t('You still play that turn, then everyone else plays one last turn.')}</li>
             <li>
-              All cards are turned over and counted. If you're <b>not strictly the lowest</b> (a tie counts against you), you get{' '}
-              <b>+10 points</b>.
+              {rich("All cards are turned over and counted. If you're <b>not strictly the lowest</b> (a tie counts against you), you get <b>+10 points</b>.")}
             </li>
           </ol>
-          <p className="muted">If someone throws away all their cards, it's an automatic Pedro — with no risk for them.</p>
+          <p className="muted">{t("If someone throws away all their cards, it's an automatic Pedro — with no risk for them.")}</p>
         </Section>
 
         <Section
           n={8}
-          title="Win the Pedro Championship"
+          title={t('Win the Pedro Championship')}
           demo={
             <div className="demo-cup">
               <Icon name="trophy" size={56} />
@@ -382,13 +373,14 @@ export function Rules({ onClose }: { onClose: () => void }) {
           }
         >
           <p>
-            Your points add up round after round. When someone reaches the limit you chose (<b>30, 50 or 80</b>), the game ends — and the
-            player with the <b>lowest total</b> is the Pedro champion.
+            {rich(
+              'Your points add up round after round. When someone reaches the limit you chose (<b>30, 50 or 80</b>), the game ends — and the player with the <b>lowest total</b> is the Pedro champion.',
+            )}
           </p>
         </Section>
 
         <button className="btn btn--primary btn--big rules-done" onClick={onClose}>
-          Got it — let's play
+          {t("Got it — let's play")}
         </button>
       </div>
     </div>

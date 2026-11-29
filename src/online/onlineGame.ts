@@ -1,7 +1,8 @@
 import type { Action, GameState } from '../engine/types';
+import { en } from '../i18n/mark';
 import type { GameConnection } from '../game/connection';
 import { getIdentity } from './identity';
-import type { ClientMsg, Reaction, RoomInfo, RoomSettings, ServerMsg, Visibility } from './protocol';
+import type { ChatLine, ClientMsg, Reaction, RoomInfo, RoomSettings, ServerMsg, Visibility } from './protocol';
 
 export type ConnStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
@@ -43,6 +44,8 @@ export class OnlineGame implements GameConnection {
   private errorListeners = new Set<(m: string) => void>();
   private infoListeners = new Set<(m: string) => void>();
   private reactListeners = new Set<(playerId: string, r: Reaction) => void>();
+  private chatListeners = new Set<(line: ChatLine) => void>();
+  private chat: ChatLine[] = [];
   /** Players you already sent a friend request to from this table. */
   private befriended = new Set<string>();
   private retry = 0;
@@ -120,6 +123,15 @@ export class OnlineGame implements GameConnection {
     };
   };
 
+  say = (text: string) => this.send({ t: 'chat', text });
+  getChat = () => this.chat;
+  onChat = (fn: (line: ChatLine) => void) => {
+    this.chatListeners.add(fn);
+    return () => {
+      this.chatListeners.delete(fn);
+    };
+  };
+
   onInfo = (fn: (m: string) => void) => {
     this.infoListeners.add(fn);
     return () => {
@@ -135,7 +147,7 @@ export class OnlineGame implements GameConnection {
   };
 
   dispatch = (action: Action): string | null => {
-    if (this.status !== 'open') return 'Not connected — reconnecting…';
+    if (this.status !== 'open') return en('Not connected — reconnecting…');
     this.send({ t: 'action', action });
     return null;
   };
@@ -221,6 +233,13 @@ export class OnlineGame implements GameConnection {
       } else if (msg.t === 'react') {
         for (const fn of this.reactListeners) fn(msg.seatId, msg.r);
         return;
+      } else if (msg.t === 'chat') {
+        // On reconnect the server sends the recent lines again: keep only the new ones.
+        const last = this.chat.at(-1)?.id ?? 0;
+        const fresh = msg.lines.filter((l) => l.id > last);
+        if (!fresh.length) return;
+        this.chat = [...this.chat, ...fresh].slice(-60);
+        for (const l of fresh) for (const fn of this.chatListeners) fn(l);
       } else if (msg.t === 'info') {
         for (const fn of this.infoListeners) fn(msg.message);
       } else if (msg.t === 'error') {

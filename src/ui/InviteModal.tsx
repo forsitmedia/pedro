@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { acceptInvite, checkInvite, useLobby, whenConnected } from '../online/lobby';
 import { Avatar, avatarFor } from './art/Avatar';
 import { Icon } from './art/Icon';
+import { t } from '../i18n';
 
 /** Opened a friend link (/f/<id>-<token>): "Fil wants to be your friend". */
 export function InviteModal({ id, token, ready, onNeedName, onClose }: { id: string; token: string; ready: boolean; onNeedName: () => void; onClose: () => void }) {
@@ -14,22 +15,22 @@ export function InviteModal({ id, token, ready, onNeedName, onClose }: { id: str
   // Accepted: close once the lobby confirms.
   useEffect(() => {
     if (accepted && (already || notice)) {
-      const t = setTimeout(onClose, 1600);
-      return () => clearTimeout(t);
+      const tm = setTimeout(onClose, 1600);
+      return () => clearTimeout(tm);
     }
   }, [accepted, already, notice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal sheet invite-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Friend invite">
+      <div className="modal sheet invite-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('Friend invite')}>
         {from === undefined ? (
-          <p className="muted">Opening the invite…</p>
+          <p className="muted">{t('Opening the invite…')}</p>
         ) : from === null ? (
           <>
-            <h2>This link doesn't work</h2>
-            <p className="muted">Ask your friend to send their friend link again.</p>
+            <h2>{t("This link doesn't work")}</h2>
+            <p className="muted">{t('Ask your friend to send their friend link again.')}</p>
             <button className="btn btn--primary btn--big" onClick={onClose}>
-              OK
+              {t('OK')}
             </button>
           </>
         ) : (
@@ -37,10 +38,10 @@ export function InviteModal({ id, token, ready, onNeedName, onClose }: { id: str
             <div className="invite-avatar">
               <Avatar code={avatarFor(from)} size={110} />
             </div>
-            <h2>{mine ? "That's your own link 🙂" : already || accepted ? `You and ${from.name} are friends!` : `${from.name} wants to be your friend`}</h2>
+            <h2>{mine ? t("That's your own link 🙂") : already || accepted ? t('You and {name} are friends!', { name: from.name }) : t('{name} wants to be your friend', { name: from.name })}</h2>
             {!mine && !already && !accepted && (
               <>
-                <p className="muted">You'll see when {from.name} is online and can join their table in one tap.</p>
+                <p className="muted">{t("You'll see when {name} is online and can join their table in one tap.", { name: from.name })}</p>
                 {ready ? (
                   <button
                     className="btn btn--primary btn--big"
@@ -49,17 +50,17 @@ export function InviteModal({ id, token, ready, onNeedName, onClose }: { id: str
                       setAccepted(true);
                     }}
                   >
-                    <Icon name="check" size={20} /> Accept
+                    <Icon name="check" size={20} /> {t('Accept')}
                   </button>
                 ) : (
                   <button className="btn btn--primary btn--big" onClick={onNeedName}>
-                    Create your player first
+                    {t('Create your player first')}
                   </button>
                 )}
               </>
             )}
             <button className="link" onClick={onClose}>
-              {already || accepted || mine ? 'Close' : 'Not now'}
+              {already || accepted || mine ? t('Close') : t('Not now')}
             </button>
           </>
         )}

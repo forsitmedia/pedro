@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
+import { en } from '../i18n/mark';
 import { REACTIONS, type Reaction } from '../online/protocol';
 import { Avatar, ReactionFace } from './art/Avatar';
+import { t } from '../i18n';
 
 export const REACTION_LABEL: Record<Reaction, string> = {
-  laugh: 'HAHAHA',
-  cry: 'nooo…',
-  angry: 'GRRR',
-  aura: '+1000 AURA',
+  laugh: en('HAHAHA'),
+  cry: en('nooo…'),
+  angry: en('GRRR'),
+  aura: en('+1000 AURA'),
 };
 
-const NAMES: Record<Reaction, string> = { laugh: 'Laugh', cry: 'Cry', angry: 'Angry', aura: 'Aura' };
+const NAMES: Record<Reaction, string> = { laugh: en('Laugh'), cry: en('Cry'), angry: en('Angry'), aura: en('Aura') };
 
 /** How long a reaction stays on someone's face. */
 export const REACTION_MS = 2600;
@@ -26,8 +28,8 @@ export function ReactionBar({ onReact }: { onReact: (r: Reaction) => void }) {
     return () => clearTimeout(t);
   }, [cooling]);
   return (
-    <div className={`reaction-bar ${cooling ? 'is-cooling' : ''} ${open ? 'is-open' : ''}`} role="group" aria-label="Reactions">
-      <button className="reaction-toggle" aria-label={open ? 'Close reactions' : 'Reactions'} aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div className={`reaction-bar ${cooling ? 'is-cooling' : ''} ${open ? 'is-open' : ''}`} role="group" aria-label={t('Reactions')}>
+      <button className="reaction-toggle" aria-label={open ? t('Close reactions') : t('Reactions')} aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? '×' : <ReactionFace mood="laugh" size="100%" />}
       </button>
       {REACTIONS.map((r) => (
@@ -35,8 +37,8 @@ export function ReactionBar({ onReact }: { onReact: (r: Reaction) => void }) {
           key={r}
           className={`reaction-btn reaction-btn--${r}`}
           disabled={cooling}
-          title={NAMES[r]}
-          aria-label={NAMES[r]}
+          title={t(NAMES[r])}
+          aria-label={t(NAMES[r])}
           onClick={() => {
             onReact(r);
             setCooling(true);
@@ -56,7 +58,7 @@ export function ReactionPop({ code, mood, bot }: { code: string; mood: Reaction;
     <div className={`reaction-pop reaction-pop--${mood}`} aria-hidden>
       <span className="reaction-pop-glow" />
       <Avatar code={code} size="100%" mood={mood} bot={bot} />
-      <span className="reaction-pop-label">{REACTION_LABEL[mood]}</span>
+      <span className="reaction-pop-label">{t(REACTION_LABEL[mood])}</span>
     </div>
   );
 }

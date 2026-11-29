@@ -4,14 +4,15 @@ import { LEAGUES, levelFor, type FriendInfo, type Visibility } from '../online/p
 import { Avatar, avatarFor } from './art/Avatar';
 import { Icon } from './art/Icon';
 import { useProfile } from './profile';
+import { getLang, rich, t } from '../i18n';
 
 /** "Lv 7" in the colour of the league. */
 export function LevelChip({ level }: { level?: number }) {
   if (!level) return null;
   const league = [...LEAGUES].reverse().find((l) => level >= l.from)!;
   return (
-    <span className={`level-chip level-chip--${league.id}`} title={`${league.name} league`}>
-      Lv {level}
+    <span className={`level-chip level-chip--${league.id}`} title={t('{league} league', { league: t(league.name) })}>
+      {t('Lv {n}', { n: level })}
     </span>
   );
 }
@@ -22,8 +23,8 @@ export function LevelBar({ xp }: { xp: number }) {
   return (
     <div className={`level-bar level-bar--${league.id}`}>
       <div className="level-bar-top">
-        <span className="league-badge">{league.name}</span>
-        <b>Level {level}</b>
+        <span className="league-badge">{t(league.name)}</span>
+        <b>{t('Level {n}', { n: level })}</b>
         <span className="muted small">
           {into}/{need} XP
         </span>
@@ -42,7 +43,7 @@ export function MyLevel() {
   return <LevelBar xp={me.total.xp} />;
 }
 
-const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(getLang(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Tap a player: their level, stats, how you do against them, and (at the bottom) remove friend. */
 export function PlayerSheet({
@@ -74,18 +75,18 @@ export function PlayerSheet({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal sheet player-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Player">
-        <button className="icon-btn icon-btn--small sheet-close" onClick={onClose} aria-label="Close">
+      <div className="modal sheet player-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('Player')}>
+        <button className="icon-btn icon-btn--small sheet-close" onClick={onClose} aria-label={t('Close')}>
           <Icon name="close" size="55%" />
         </button>
         {p === undefined ? (
-          <p className="muted">Loading…</p>
+          <p className="muted">{t('Loading…')}</p>
         ) : p === null ? (
-          <p className="muted">This player doesn't exist anymore.</p>
+          <p className="muted">{t("This player doesn't exist anymore.")}</p>
         ) : (
           (() => {
             const lv = levelFor(p.xp);
-            const t = p.together;
+            const tg = p.together;
             const winRate = p.games ? Math.round((p.wins / p.games) * 100) : null;
             return (
               <>
@@ -97,12 +98,14 @@ export function PlayerSheet({
                   {status && (
                     <span className={`player-status player-status--${status}`}>
                       {status === 'playing'
-                        ? `Playing${friend?.table?.round ? ` · round ${friend.table.round}` : ''}`
+                        ? friend?.table?.round
+                          ? t('Playing · round {n}', { n: friend.table.round })
+                          : t('Playing')
                         : status === 'waiting'
-                          ? 'At a table, waiting'
+                          ? t('At a table, waiting')
                           : status === 'online'
-                            ? 'Online'
-                            : 'Offline'}
+                            ? t('Online')
+                            : t('Offline')}
                     </span>
                   )}
                 </div>
@@ -110,69 +113,70 @@ export function PlayerSheet({
 
                 {canJoin && friend?.table && onJoin && (
                   <button className="btn btn--primary btn--big" onClick={() => onJoin(friend.table!.code, friend.table!.visibility, friend.table!.key)}>
-                    Join {p.name}'s table
+                    {t("Join {name}'s table", { name: p.name })}
                   </button>
                 )}
 
                 {canInvite && me?.id !== p.id && (
                   <button className="btn btn--primary btn--big" onClick={() => onInvite!(p.id)}>
-                    Invite {p.name} to play
+                    {t('Invite {name} to play', { name: p.name })}
                   </button>
                 )}
 
                 <div className="stats">
                   <div className="stat">
                     <b>{p.games}</b>
-                    <span>Online games</span>
+                    <span>{t('Online games')}</span>
                   </div>
                   <div className="stat">
                     <b>{p.wins}</b>
-                    <span>Wins</span>
+                    <span>{t('Wins')}</span>
                   </div>
                   <div className="stat">
                     <b>{winRate === null ? '—' : `${winRate}%`}</b>
-                    <span>Win rate</span>
+                    <span>{t('Win rate')}</span>
                   </div>
                 </div>
                 <p className="muted small week-line">
-                  This week: <b>{p.week.points} pts</b>
-                  {p.week.rank ? ` · #${p.week.rank} in the ranking` : ''}
+                  {rich('This week: <b>{n} pts</b>', { n: p.week.points })}
+                  {p.week.rank ? ` · ${t('#{n} in the ranking', { n: p.week.rank })}` : ''}
                 </p>
 
                 {me && me.id !== p.id && (
                   <div className="versus">
-                    <h3 className="sheet-sub">You vs {p.name}</h3>
-                    {t.games === 0 ? (
-                      <p className="muted small">You haven't played an online game together yet.</p>
+                    <h3 className="sheet-sub">{t('You vs {name}', { name: p.name })}</h3>
+                    {tg.games === 0 ? (
+                      <p className="muted small">{t("You haven't played an online game together yet.")}</p>
                     ) : (
                       <>
                         <div className="versus-score">
                           <span className="versus-side">
                             <Avatar code={myAvatar} size={40} />
-                            <b className={t.myWins >= t.theirWins ? 'lead' : ''}>{t.myWins}</b>
-                            <small>you</small>
+                            <b className={tg.myWins >= tg.theirWins ? 'lead' : ''}>{tg.myWins}</b>
+                            <small>{t('you')}</small>
                           </span>
                           <span className="versus-dash">–</span>
                           <span className="versus-side">
                             <Avatar code={avatarFor(p)} size={40} />
-                            <b className={t.theirWins > t.myWins ? 'lead' : ''}>{t.theirWins}</b>
+                            <b className={tg.theirWins > tg.myWins ? 'lead' : ''}>{tg.theirWins}</b>
                             <small>{p.name}</small>
                           </span>
                         </div>
                         <p className="muted small">
-                          {t.games} game{t.games === 1 ? '' : 's'} together
-                          {t.myWins > t.theirWins ? ' — you lead' : t.theirWins > t.myWins ? ` — ${p.name} leads` : ' — all square'}
+                          {tg.games === 1 ? t('1 game together') : t('{n} games together', { n: tg.games })}
+                          {' — '}
+                          {tg.myWins > tg.theirWins ? t('you lead') : tg.theirWins > tg.myWins ? t('{name} leads', { name: p.name }) : t('all square')}
                         </p>
                       </>
                     )}
                   </div>
                 )}
 
-                {p.friendsSince && <p className="muted small">Friends since {fmtDate(p.friendsSince)}</p>}
+                {p.friendsSince && <p className="muted small">{t('Friends since {date}', { date: fmtDate(p.friendsSince) })}</p>}
 
                 {!isFriend && me && me.id !== p.id && (
                   <button className="btn btn--primary" disabled={asked} onClick={() => addFriend(p.id)}>
-                    <Icon name="plus" size={16} /> {asked ? 'Request sent' : 'Add friend'}
+                    <Icon name="plus" size={16} /> {asked ? t('Request sent') : t('Add friend')}
                   </button>
                 )}
 
@@ -180,7 +184,7 @@ export function PlayerSheet({
                   <div className="remove-friend">
                     {confirm ? (
                       <>
-                        <span className="small">Remove {p.name} from your friends?</span>
+                        <span className="small">{t('Remove {name} from your friends?', { name: p.name })}</span>
                         <button
                           className="btn btn--small btn--danger"
                           onClick={() => {
@@ -188,15 +192,15 @@ export function PlayerSheet({
                             onClose();
                           }}
                         >
-                          Remove
+                          {t('Remove')}
                         </button>
                         <button className="btn btn--small" onClick={() => setConfirm(false)}>
-                          Keep
+                          {t('Keep')}
                         </button>
                       </>
                     ) : (
                       <button className="link small" onClick={() => setConfirm(true)}>
-                        Remove friend
+                        {t('Remove friend')}
                       </button>
                     )}
                   </div>

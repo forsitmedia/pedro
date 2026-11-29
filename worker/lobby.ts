@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { en } from '../src/i18n/mark';
 import {
   newRoomCode,
   PLAYER_ID_RE,
@@ -142,7 +143,7 @@ export class PedroLobby extends DurableObject<Env> {
         return this.send(ws, { t: 'invite', id: String(msg.id), from: this.checkInvite(String(msg.id), String(msg.token)) });
       case 'invite-accept': {
         const from = this.checkInvite(String(msg.id), String(msg.token));
-        if (!from || from.id === me) return this.send(ws, { t: 'notice', message: from ? "That's your own link 🙂" : "This friend link doesn't work anymore." });
+        if (!from || from.id === me) return this.send(ws, { t: 'notice', message: from ? en("That's your own link 🙂") : en("This friend link doesn't work anymore.") });
         this.befriend(me, from.id);
         this.send(ws, { t: 'notice', message: `You and ${from.name} are now friends!` });
         return this.pushTo([me, from.id]);
@@ -224,7 +225,7 @@ export class PedroLobby extends DurableObject<Env> {
   private async friendRequest(me: string, code: string): Promise<string | null> {
     if (!PLAYER_ID_RE.test(code) || code === me) return null;
     const them = this.sql.exec<{ name: string }>('SELECT name FROM players WHERE id = ?', code).toArray()[0];
-    if (!them) return "That player doesn't exist anymore.";
+    if (!them) return en("That player doesn't exist anymore.");
     const link = (a: string, b: string) => this.sql.exec<{ status: string }>('SELECT status FROM friends WHERE a = ? AND b = ?', a, b).toArray()[0]?.status;
     if (link(me, code) === 'ok') return `You're already friends with ${them.name}.`;
     if (link(me, code) === 'pending') return `You already asked ${them.name} — waiting for an answer.`;
@@ -265,7 +266,7 @@ export class PedroLobby extends DurableObject<Env> {
   /** Friend request from inside a game (the room vouches for the table, we check the secret). */
   async requestFriend(from: string, secret: string, to: string): Promise<string> {
     const row = this.sql.exec<{ secret: string }>('SELECT secret FROM players WHERE id = ?', from).toArray()[0];
-    if (!row || row.secret !== (await hash(String(secret).slice(0, 64)))) return 'Open the Pedro home page once to set up your profile.';
+    if (!row || row.secret !== (await hash(String(secret).slice(0, 64)))) return en('Open the Pedro home page once to set up your profile.');
     return (await this.friendRequest(from, to)) ?? 'Nothing to do.';
   }
 
@@ -278,9 +279,9 @@ export class PedroLobby extends DurableObject<Env> {
     const table = tableOf.get(me);
     const them = this.card(to);
     const say = (message: string) => this.send(ws, { t: 'notice', message });
-    if (!table || table.visibility === 'quick') return say('Sit at a table first, then invite people to it.');
-    if (table.started) return say('Your game already started — invite them to the next one.');
-    if (!them) return say("That player doesn't exist anymore.");
+    if (!table || table.visibility === 'quick') return say(en('Sit at a table first, then invite people to it.'));
+    if (table.started) return say(en('Your game already started — invite them to the next one.'));
+    if (!them) return say(en("That player doesn't exist anymore."));
     const theirs = tableOf.get(to);
     if (theirs?.code === table.code) return say(`${them.name} is already at your table.`);
     if (!online.has(to)) return say(`${them.name} isn't online right now.`);

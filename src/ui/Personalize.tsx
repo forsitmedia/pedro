@@ -16,6 +16,7 @@ import { Icon, type IconName } from './art/Icon';
 import { CardView } from './CardView';
 import { DECKS, MUSIC_STYLES, setPrefs, TABLES, usePrefs } from './prefs';
 import { setAvatar, useProfile } from './profile';
+import { LANGS, t } from '../i18n';
 
 /** Applies the chosen table to the page and adds its scenery (aliens on the moon base…). */
 export function TableBackdrop() {
@@ -94,38 +95,47 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const prefs = usePrefs();
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Settings">
+      <div className="modal sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('Settings')}>
         <header className="sheet-head">
-          <h2>Settings</h2>
-          <button className="icon-btn icon-btn--small" onClick={onClose} aria-label="Close">
+          <h2>{t('Settings')}</h2>
+          <button className="icon-btn icon-btn--small" onClick={onClose} aria-label={t('Close')}>
             <Icon name="close" size="55%" />
           </button>
         </header>
 
-        <Row icon={prefs.sound ? 'sound' : 'mute'} label="Sound effects">
-          <Switch on={prefs.sound} onChange={(sound) => setPrefs({ sound })} label="Sound effects" />
+        <h3 className="sheet-sub">{t('Language')}</h3>
+        <div className="pills lang-pills" role="radiogroup" aria-label={t('Language')}>
+          {LANGS.map((l) => (
+            <button key={l.id} role="radio" aria-checked={prefs.lang === l.id} className={prefs.lang === l.id ? 'on' : ''} lang={l.id} onClick={() => setPrefs({ lang: l.id })}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+
+        <Row icon={prefs.sound ? 'sound' : 'mute'} label={t('Sound effects')}>
+          <Switch on={prefs.sound} onChange={(sound) => setPrefs({ sound })} label={t('Sound effects')} />
         </Row>
-        <Row icon="music" label="Music">
+        <Row icon="music" label={t('Music')}>
           <div className="pills">
             {MUSIC_STYLES.map((m) => (
               <button key={m.id} className={prefs.musicStyle === m.id ? 'on' : ''} onClick={() => setPrefs({ musicStyle: m.id })}>
-                {m.label}
+                {t(m.label)}
               </button>
             ))}
           </div>
         </Row>
 
-        <h3 className="sheet-sub">Table</h3>
+        <h3 className="sheet-sub">{t('Table')}</h3>
         <div className="tiles">
-          {TABLES.map((t) => (
-            <button key={t.id} className={`tile ${prefs.table === t.id ? 'on' : ''}`} onClick={() => setPrefs({ table: t.id })}>
-              <span className={`swatch swatch--${t.id}`} />
-              <span>{t.label}</span>
+          {TABLES.map((tb) => (
+            <button key={tb.id} className={`tile ${prefs.table === tb.id ? 'on' : ''}`} onClick={() => setPrefs({ table: tb.id })}>
+              <span className={`swatch swatch--${tb.id}`} />
+              <span>{t(tb.label)}</span>
             </button>
           ))}
         </div>
 
-        <h3 className="sheet-sub">Deck</h3>
+        <h3 className="sheet-sub">{t('Deck')}</h3>
         <div className="tiles">
           {DECKS.map((d) => (
             <button key={d.id} className={`tile ${prefs.deck === d.id ? 'on' : ''}`} onClick={() => setPrefs({ deck: d.id })}>
@@ -133,7 +143,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
                 <CardView card={PREVIEW_BACK} faceUp={false} deck={d.id} />
                 <CardView card={PREVIEW} faceUp deck={d.id} />
               </span>
-              <span>{d.label}</span>
+              <span>{t(d.label)}</span>
             </button>
           ))}
         </div>
@@ -165,11 +175,11 @@ export function AvatarMaker({
   };
   return (
     <div className="modal-backdrop">
-      <div className="modal sheet maker" role="dialog" aria-label="Create your player">
+      <div className="modal sheet maker" role="dialog" aria-label={t('Create your player')}>
         <header className="sheet-head">
-          <h2>{first ? 'Create your player' : 'Your player'}</h2>
+          <h2>{first ? t('Create your player') : t('Your player')}</h2>
           {!first && (
-            <button className="icon-btn icon-btn--small" onClick={onClose} aria-label="Close">
+            <button className="icon-btn icon-btn--small" onClick={onClose} aria-label={t('Close')}>
               <Icon name="close" size="55%" />
             </button>
           )}
@@ -180,16 +190,16 @@ export function AvatarMaker({
           </div>
           <div className="maker-name">
             <label>
-              Your name
-              <input value={n} maxLength={16} placeholder="Your name" onChange={(e) => setN(e.target.value)} />
+              {t('Your name')}
+              <input value={n} maxLength={16} placeholder={t('Your name')} onChange={(e) => setN(e.target.value)} />
             </label>
             <button className="btn" onClick={() => setParts(parseAvatar(randomAvatar())!)}>
-              <Icon name="shuffle" size={18} /> Surprise me
+              <Icon name="shuffle" size={18} /> {t('Surprise me')}
             </button>
           </div>
         </div>
 
-        <h3 className="sheet-sub">Character</h3>
+        <h3 className="sheet-sub">{t('Character')}</h3>
         <div className="maker-grid">
           {SPECIES.map((sp) => (
             <button
@@ -197,14 +207,14 @@ export function AvatarMaker({
               className={`maker-opt ${parts.species === sp ? 'on' : ''}`}
               onClick={() => setParts({ ...parts, species: sp })}
               title={SPECIES_LABEL[sp]}
-              aria-label={SPECIES_LABEL[sp]}
+              aria-label={t(SPECIES_LABEL[sp])}
             >
               <Avatar code={avatarCode({ species: sp, color: parts.color, acc: 'none' })} size="100%" />
             </button>
           ))}
         </div>
 
-        <h3 className="sheet-sub">Colour</h3>
+        <h3 className="sheet-sub">{t('Colour')}</h3>
         <div className="maker-colors">
           {BG_COLORS.map((c, i) => (
             <button
@@ -212,23 +222,23 @@ export function AvatarMaker({
               className={`color-dot ${parts.color === i ? 'on' : ''}`}
               style={{ background: c }}
               onClick={() => setParts({ ...parts, color: i })}
-              aria-label={`Colour ${i + 1}`}
+              aria-label={t('Colour {n}', { n: i + 1 })}
             />
           ))}
         </div>
 
-        <h3 className="sheet-sub">Accessory</h3>
+        <h3 className="sheet-sub">{t('Accessory')}</h3>
         <div className="maker-grid maker-grid--acc">
           {ACCESSORIES.map((a) => (
-            <button key={a} className={`maker-opt ${parts.acc === a ? 'on' : ''}`} onClick={() => setParts({ ...parts, acc: a })} title={ACCESSORY_LABEL[a]}>
+            <button key={a} className={`maker-opt ${parts.acc === a ? 'on' : ''}`} onClick={() => setParts({ ...parts, acc: a })} title={t(ACCESSORY_LABEL[a])}>
               <Avatar code={avatarCode({ ...parts, acc: a })} size="100%" />
-              <span className="maker-opt-label">{ACCESSORY_LABEL[a]}</span>
+              <span className="maker-opt-label">{t(ACCESSORY_LABEL[a])}</span>
             </button>
           ))}
         </div>
 
         <button className="btn btn--primary btn--big" disabled={!n.trim()} onClick={done}>
-          <Icon name="check" size={20} /> {first ? "Let's play" : 'Save'}
+          <Icon name="check" size={20} /> {first ? t("Let's play") : t('Save')}
         </button>
       </div>
     </div>

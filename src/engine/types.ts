@@ -1,3 +1,4 @@
+import type { EventMsg } from './messages';
 export type Suit = 'S' | 'H' | 'D' | 'C' | 'JK';
 
 export interface Card {
@@ -83,7 +84,9 @@ export interface GameEvent {
   id: number;
   kind: EventKind;
   actorId?: string;
+  /** In English (for logs and tests); screens show `msg` in the player's language. */
   text: string;
+  msg?: EventMsg;
   /** Slots affected (UI flashes them so players can follow the action). */
   slots?: SlotRef[];
   /** Cards shown face-up to some players. */

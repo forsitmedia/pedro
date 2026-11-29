@@ -5636,3 +5636,205 @@ html:has(.table) .alien-peek {
 .invite-online .person .btn {
   flex: none;
 }
+
+/* ───────────── table chat ───────────── */
+.side-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 8px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.side-tabs button {
+  flex: 1;
+  position: relative;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.side-tabs button.is-on {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+.unread {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  vertical-align: 1px;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.chat-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.chat-lines li {
+  padding: 4px 0;
+  line-height: 1.35;
+}
+.chat-lines li b {
+  color: var(--accent);
+  margin-right: 2px;
+}
+.chat-lines li.is-me b {
+  color: var(--good);
+}
+.chat-lines .chat-empty {
+  padding-top: 8px;
+}
+.chat-form {
+  display: flex;
+  gap: 6px;
+}
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  /* 16px stops iPhones from zooming in when you tap the box. */
+  font: inherit;
+  font-size: 16px;
+}
+.chat-form input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* What someone just wrote, over their seat. */
+.chat-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 6px);
+  translate: -50% 0;
+  z-index: 31;
+  max-width: min(220px, 60vw);
+  width: max-content;
+  padding: 6px 12px;
+  border: 2.5px solid #1a1206;
+  border-radius: 16px;
+  background: #fff;
+  color: #1a1206;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  animation: bubble-in 4.5s ease-out forwards;
+}
+.chat-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  translate: -50% -2px;
+  border: 8px solid transparent;
+  border-top-color: #1a1206;
+}
+@keyframes bubble-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  6%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The phone chat button and the panel it opens. */
+.chat-fab,
+.chat-sheet {
+  display: none;
+}
+@media (max-width: 760px) {
+  .chat-fab {
+    position: fixed;
+    right: calc(env(safe-area-inset-right) + 18px);
+    bottom: calc(env(safe-area-inset-bottom) + 74px);
+    z-index: 91;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(6px);
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chat-fab .unread {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    margin: 0;
+  }
+  .chat-fab.is-open {
+    bottom: calc(env(safe-area-inset-bottom) + min(46vh, 340px) + 8px);
+  }
+  .chat-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    display: flex;
+    height: min(46vh, 340px);
+    padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px);
+    border-radius: 18px 18px 0 0;
+    background: rgba(12, 18, 15, 0.94);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+  }
+  /* The power question takes the bottom of the screen: the chat button steps aside too. */
+  html:has(.actionbar .choice) .chat-fab:not(.is-open) {
+    display: none;
+  }
+}
+
+/* Language choice in Settings: all six in a tidy row (wrapping on phones). */
+.lang-pills {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}

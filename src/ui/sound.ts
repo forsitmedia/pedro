@@ -6,7 +6,7 @@ import { getPrefs, subscribe, type MusicStyle } from './prefs';
  * Browsers only allow sound after the first tap/click, so the audio context is unlocked then.
  */
 
-export type Sfx = 'burn' | 'draw' | 'place' | 'flip' | 'snap' | 'wrong' | 'penalty' | 'peek' | 'shuffle' | 'swap' | 'pedro' | 'turn' | 'champion';
+export type Sfx = 'burn' | 'draw' | 'place' | 'flip' | 'snap' | 'wrong' | 'penalty' | 'peek' | 'shuffle' | 'swap' | 'pedro' | 'turn' | 'champion' | 'chat';
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -215,6 +215,10 @@ export function play(name: Sfx, delayMs = 0) {
     case 'turn':
       tone(a, out, t, 660, 0.3, 0.05);
       tone(a, out, t + 0.14, 880, 0.4, 0.04);
+      break;
+    case 'chat':
+      // A soft "pop" for a new message.
+      tone(a, out, t, 988, 0.12, 0.03, 'sine', 1319);
       break;
     case 'champion':
       fanfare(a, out, t);
