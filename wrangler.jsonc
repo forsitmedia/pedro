@@ -9,18 +9,20 @@
     "not_found_handling": "single-page-application",
     // Room connections must reach the Worker, never the static files.
     // The Google Search Console file too: the static files would redirect it (they drop ".html").
-    "run_worker_first": ["/api/*", "/google*.html"]
+    "run_worker_first": ["/api/*", "/google*.html", "/admin", "/admin/"]
   },
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "PedroRoom" },
-      { "name": "LOBBY", "class_name": "PedroLobby" }
+      { "name": "LOBBY", "class_name": "PedroLobby" },
+      { "name": "STATS", "class_name": "PedroStats" }
     ]
   },
   // SQLite-backed Durable Objects are the ones included in the free plan.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PedroRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["PedroLobby"] }
+    { "tag": "v2", "new_sqlite_classes": ["PedroLobby"] },
+    { "tag": "v3", "new_sqlite_classes": ["PedroStats"] }
   ],
   "observability": { "enabled": true }
 }

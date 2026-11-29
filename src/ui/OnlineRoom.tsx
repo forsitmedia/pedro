@@ -12,6 +12,7 @@ import { InviteOnline } from './PlayInvites';
 import { useLobby } from '../online/lobby';
 import { rich, t, tServer } from '../i18n';
 import { forgetTable, rememberTable } from './lastTable';
+import { trackEvent } from '../analytics';
 
 interface Props {
   code: string;
@@ -107,6 +108,10 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
   const isHost = !!room && room.hostId === game.meId;
   // Back at this table: no need to offer the way back any more. Walking out of a running game
   // (Leave, the browser's back gesture…) keeps your seat, so the home page offers "Rejoin".
+  // Private site stats: you sat down at an online game (once per game).
+  useEffect(() => {
+    if (room?.started) trackEvent('play_online');
+  }, [!!room?.started]);
   useEffect(() => {
     forgetTable();
     return () => {
@@ -160,6 +165,7 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
           onExit={onExit}
           onRestart={() => game.backToLobby()}
           restartLabel={isHost ? t('New game') : t('Waiting for the host…')}
+          online
           leaveNote={t("The computer plays your cards while you're away. You can rejoin this table from the home page until the game ends.")}
         />
       </>

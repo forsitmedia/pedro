@@ -105,6 +105,8 @@ export class PedroLobby extends DurableObject<Env> {
     if (url.pathname === '/api/lobby/quick') {
       return Response.json({ code: await this.quickMatch() });
     }
+    // Only reachable from the Worker itself (the admin page asks for it after checking the password).
+    if (url.pathname === '/internal/stats') return Response.json(await this.adminStats());
     if (request.headers.get('Upgrade') !== 'websocket') return Response.json(await this.snapshot());
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -114,6 +116,27 @@ export class PedroLobby extends DurableObject<Env> {
     this.send(server, { t: 'board', board: this.board() });
     this.schedulePush(); // everyone sees the online count go up
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Numbers for the private /admin page: players, who came back, online games per day. */
+  private async adminStats() {
+    const now = Date.now();
+    const count = (q: string, ...a: unknown[]) => this.sql.exec<{ n: number }>(q, ...a).toArray()[0]?.n ?? 0;
+    const perDay = (q: string) =>
+      this.sql
+        .exec<{ day: string; n: number }>(q, now - 90 * 86400_000)
+        .toArray()
+        .map((r) => [r.day, r.n] as const);
+    return {
+      players: count('SELECT COUNT(*) AS n FROM players'),
+      active1: count('SELECT COUNT(*) AS n FROM players WHERE seen >= ?', now - 86400_000),
+      active7: count('SELECT COUNT(*) AS n FROM players WHERE seen >= ?', now - 7 * 86400_000),
+      active30: count('SELECT COUNT(*) AS n FROM players WHERE seen >= ?', now - 30 * 86400_000),
+      friendships: count("SELECT COUNT(*) AS n FROM friends WHERE status = 'ok'") / 2,
+      newPlayers: perDay("SELECT date(created / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM players WHERE created >= ? GROUP BY day"),
+      onlineGames: perDay("SELECT date(at / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM games WHERE at >= ? GROUP BY day"),
+      onlineNow: (await this.snapshot()).online,
+    };
   }
 
   /* ───────────── messages from visitors ───────────── */
