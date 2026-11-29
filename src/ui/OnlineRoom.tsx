@@ -11,6 +11,7 @@ import { VisibilityPicker } from './VisibilityPicker';
 import { InviteOnline } from './PlayInvites';
 import { useLobby } from '../online/lobby';
 import { rich, t, tServer } from '../i18n';
+import { forgetTable, rememberTable } from './lastTable';
 
 interface Props {
   code: string;
@@ -104,6 +105,15 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
   );
   const room = game.room;
   const isHost = !!room && room.hostId === game.meId;
+  // Back at this table: no need to offer the way back any more. Walking out of a running game
+  // (Leave, the browser's back gesture…) keeps your seat, so the home page offers "Rejoin".
+  useEffect(() => {
+    forgetTable();
+    return () => {
+      const r = game.room;
+      if (r?.started && game.hasState() && game.getState().phase !== 'gameOver') rememberTable(game.code, r.visibility);
+    };
+  }, [game]);
 
   if (game.fatal) {
     return (
@@ -150,6 +160,7 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
           onExit={onExit}
           onRestart={() => game.backToLobby()}
           restartLabel={isHost ? t('New game') : t('Waiting for the host…')}
+          leaveNote={t("The computer plays your cards while you're away. You can rejoin this table from the home page until the game ends.")}
         />
       </>
     );

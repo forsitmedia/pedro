@@ -34,7 +34,8 @@ export type IconName =
   | 'flag'
   | 'chat'
   | 'globe'
-  | 'person';
+  | 'person'
+  | 'leave';
 
 const INK = '#1a1206';
 
@@ -164,6 +165,12 @@ const PATHS: Record<IconName, JSX.Element> = {
   ),
   plus: <path d="M12 5v14M5 12h14" strokeWidth={3} />,
   chevron: <path d="M9 5l7 7-7 7" strokeWidth={2.8} />,
+  leave: (
+    <>
+      <path d="M13.5 4.5H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.5h6.5" />
+      <path d="M11 12h9M16.5 8.5 20 12l-3.5 3.5" />
+    </>
+  ),
   copy: (
     <>
       <rect x="8.5" y="8.5" width="11" height="12" rx="2.4" fill="currentColor" stroke="none" />
