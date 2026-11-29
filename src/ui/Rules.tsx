@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Card } from '../engine/types';
 import { Avatar } from './art/Avatar';
 import { Icon } from './art/Icon';
@@ -62,9 +62,28 @@ function Captions({ items, anim }: { items: string[]; anim: string }) {
   );
 }
 
+/** "section 6" inside a sentence: tap it to scroll there (the section flashes for a moment). */
+const goTo = (n: number) => (children: ReactNode) => (
+  <button
+    type="button"
+    className="rule-link"
+    onClick={() => {
+      const el = document.getElementById(`rule-${n}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.remove('is-flash');
+      void el.offsetWidth; // restart the flash if tapped twice
+      el.classList.add('is-flash');
+      setTimeout(() => el.classList.remove('is-flash'), 1800);
+    }}
+  >
+    {children}
+  </button>
+);
+
 function Section({ n, title, children, demo }: { n: number; title: string; children: ReactNode; demo?: ReactNode }) {
   return (
-    <section className="rule">
+    <section className="rule" id={`rule-${n}`}>
       <div className="rule-head">
         <span className="rule-n">{n}</span>
         <h3>{title}</h3>
@@ -85,9 +104,12 @@ const VALUES: [Card, string][] = [
   [c(13, 'S'), '13'],
 ];
 
-/** Draw from the deck (or take from the pile), look, pick one of your 4 cards, swap. */
-function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
-  const drawn = from === 'deck' ? c(2, 'C', 'dd') : c(3, 'H', 'dp');
+/**
+ * Draw from the deck (or take from the pile), look, pick one of your 4 cards, swap.
+ * 'discard': draw a bad card from the deck and tap the pile — your cards stay as they are.
+ */
+function SwapDemo({ from }: { from: 'deck' | 'pile' | 'discard' }) {
+  const drawn = from === 'deck' ? c(2, 'C', 'dd') : from === 'discard' ? c(13, 'S', 'dk') : c(3, 'H', 'dp');
   const old = from === 'deck' ? c(9, 'S', 'od') : c(12, 'S', 'op');
   return (
     <div className={`demo-swapturn demo-swapturn--${from}`}>
@@ -126,9 +148,11 @@ function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
         <span className="demo-move demo-move--in">
           <Face card={drawn} />
         </span>
-        <span className="demo-move demo-move--out">
-          <Face card={old} />
-        </span>
+        {from !== 'discard' && (
+          <span className="demo-move demo-move--out">
+            <Face card={old} />
+          </span>
+        )}
         <Pointer className="demo-pointer--turn" />
       </div>
       <Captions
@@ -136,9 +160,38 @@ function SwapDemo({ from }: { from: 'deck' | 'pile' }) {
         items={
           from === 'deck'
             ? [t('Tap the deck'), t('Only you see the card: a 2!'), t('Tap the card to replace'), t('The 2 goes in, your old 9 goes to the pile')]
-            : [t('Tap the pile (everyone sees it)'), t('You want that 3 — but you must swap it'), t('Tap the card to replace'), t('The 3 goes in, your old Q goes to the pile')]
+            : from === 'discard'
+              ? [t('Tap the deck'), t('A black King (13): you don\'t want it!'), t('Tap the pile'), t('The King goes to the pile, your cards stay as they are')]
+              : [t('Tap the pile (everyone sees it)'), t('You want that 3 — but you must swap it'), t('Tap the card to replace'), t('The 3 goes in, your old Q goes to the pile')]
         }
       />
+    </div>
+  );
+}
+
+/** Section 3: the same turn with its two endings, one after the other — A swap, B discard. Tap a tab to jump. */
+function TurnChoiceDemo() {
+  const [which, setWhich] = useState<'deck' | 'discard'>('deck');
+  // Each demo loops in 10 s: switch at the end of the loop (restarts after a tap on a tab).
+  useEffect(() => {
+    const id = setTimeout(() => setWhich((w) => (w === 'deck' ? 'discard' : 'deck')), 10000);
+    return () => clearTimeout(id);
+  }, [which]);
+  const tabs = [
+    { id: 'deck' as const, letter: 'A', label: t('Swap it') },
+    { id: 'discard' as const, letter: 'B', label: t('Or discard it') },
+  ];
+  return (
+    <div className="demo-choices">
+      <div className="demo-choice-tabs" role="tablist">
+        {tabs.map((tab) => (
+          <button key={tab.id} role="tab" aria-selected={which === tab.id} className={`demo-choice-tab ${which === tab.id ? 'is-on' : ''}`} onClick={() => setWhich(tab.id)}>
+            <b>{tab.letter}</b> {tab.label}
+          </button>
+        ))}
+      </div>
+      {/* key: restart the animation from the first step on every switch */}
+      <SwapDemo key={which} from={which} />
     </div>
   );
 }
@@ -206,7 +259,13 @@ export function Rules({ onClose }: { onClose: () => void }) {
           <p className="muted">{t("The other 2 you don't know yet. Remembering what's where is half the game.")}</p>
         </Section>
 
-        <Section n={3} title={t('Your turn: draw and swap')} demo={<SwapDemo from="deck" />}>
+        <Section
+          n={3}
+          title={t('Your turn: draw and swap')}
+          demo={
+            <TurnChoiceDemo />
+          }
+        >
           <p>
             {rich('Tap the <b>deck</b> to draw. Only you see the card. Then choose:')}
           </p>
@@ -216,9 +275,19 @@ export function Rules({ onClose }: { onClose: () => void }) {
                 '<b>Swap it:</b> tap one of your 4 cards. The new card takes its place face down — <b>nobody else sees it</b>. The old card goes face up onto the pile, so everyone sees only the card you get rid of.',
               )}
             </li>
-            <li>{rich('<b>Or throw it away:</b> tap the pile, and your cards stay as they are.')}</li>
+            <li>{rich('<b>Or discard it:</b> tap the pile, and your cards stay as they are.')}</li>
           </ul>
           <p className="muted">{t("Tip: swap away your high cards — or the ones you don't know.")}</p>
+          <p className="rule-warn">
+            <span className="rule-warn-icon" aria-hidden>!</span>
+            <span>
+              {rich(
+                '<b>Careful:</b> after drawing, just <b>tap</b> one of your cards to swap, or the pile to discard. <b>Never drag</b> your card onto the pile: that\'s a throw (<s6>section 6</s6>), and if it doesn\'t match you get <b>+2 cards</b>.',
+                null,
+                { s6: goTo(6) },
+              )}
+            </span>
+          </p>
         </Section>
 
         <Section n={4} title={t('…or take the card on the pile')} demo={<SwapDemo from="pile" />}>
@@ -228,7 +297,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
             )}
           </p>
           <p className="muted">
-            {rich("A card that was thrown (burned <fire/>) can't be taken.", null, { fire: () => <Icon name="fire" size={14} /> })}
+            {rich("A card that was thrown (burned <fire/>, see <s6>section 6</s6>) can't be taken.", null, { fire: () => <Icon name="fire" size={14} />, s6: goTo(6) })}
           </p>
         </Section>
 
@@ -258,7 +327,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
                 </span>
               </div>
               <b>{t('8 · Spy on a rival')}</b>
-              <span>{t("Tap someone else's card: only you see it. Remember it — knowing a rival's card will be very useful later (see section 6).")}</span>
+              <span>{rich("Tap someone else's card: only you see it. Remember it — knowing a rival's card will be very useful later (see <s6>section 6</s6>).", null, { s6: goTo(6) })}</span>
             </div>
             <div className="power">
               <div className="power-demo">
@@ -340,6 +409,10 @@ export function Rules({ onClose }: { onClose: () => void }) {
               {t("a thrown card can't be taken from the pile")}
             </li>
           </ul>
+          <p className="rule-warn">
+            <span className="rule-warn-icon" aria-hidden>!</span>
+            <span>{rich('<b>Dragging = throwing.</b> Only drag a card onto the pile when you\'re sure it has the same value as the top card.')}</span>
+          </p>
         </Section>
 
         <Section

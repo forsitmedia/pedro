@@ -4,3 +4,4 @@ dist
 .playwright-mcp
 .wrangler
 .dev.vars
+brand-preview

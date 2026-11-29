@@ -3918,7 +3918,72 @@ html {
 .reaction-toggle {
   display: none;
 }
+/* The small × on top of the faces: turns reactions off (just for you). Becomes a ✓ to turn them back on. */
+.reaction-switch {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+.reaction-switch:hover {
+  background: rgba(255, 255, 255, 0.26);
+  color: #fff;
+  transform: scale(1.1);
+}
+.reaction-switch.is-off {
+  width: 30px;
+  height: 30px;
+  background: #2f9e57;
+  color: #fff;
+  box-shadow: 0 3px 0 #1a1206;
+}
+.reaction-switch.is-off:hover {
+  background: #37b464;
+}
+/* Off: the faces shrink into small grey dots. */
+.reaction-btn {
+  transition: transform 0.12s, width 0.25s, height 0.25s, opacity 0.25s, filter 0.25s;
+}
+.reaction-bar.is-off .reaction-btn {
+  align-self: center;
+  width: 12px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  opacity: 0.8;
+  filter: none;
+  cursor: default;
+}
+.reaction-bar.is-off .reaction-btn > * {
+  opacity: 0;
+}
+.reaction-bar.is-off {
+  gap: 8px;
+}
 @media (max-width: 760px) {
+  /* Phone, reactions off: the corner face goes grey. */
+  .reaction-bar.is-off:not(.is-open) .reaction-toggle {
+    filter: grayscale(1) opacity(0.55);
+  }
+  .reaction-switch {
+    display: none;
+  }
+  .reaction-bar.is-open .reaction-switch {
+    display: grid;
+  }
+  .reaction-bar.is-open.is-off .reaction-btn {
+    width: 10px;
+    height: 10px;
+  }
   /* Phone: one small face in the bottom-right corner; tap it to open the four reactions in a row. */
   .reaction-bar {
     top: auto;
@@ -5832,9 +5897,333 @@ html:has(.table) .alien-peek {
   }
 }
 
-/* Language choice in Settings: all six in a tidy row (wrapping on phones). */
-.lang-pills {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+/* Language choice in Settings: a button with the current language, the list drops down under it. */
+.lang-picker {
+  position: relative;
+}
+.lang-current,
+.lang-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  font: inherit;
+  font-weight: 800;
+  color: var(--text);
+  cursor: pointer;
+}
+.lang-current {
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+}
+.lang-picker.is-open .lang-current,
+.lang-current:hover {
+  border-color: var(--accent);
+}
+.lang-chevron {
+  rotate: 90deg;
+  transition: rotate 0.15s;
+  opacity: 0.8;
+}
+.lang-picker.is-open .lang-chevron {
+  rotate: -90deg;
+}
+.lang-code {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+}
+.lang-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 14px;
+  background: var(--modal-bg, #123d2e);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+  animation: lang-drop 0.14s ease-out;
+}
+.lang-list button {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+.lang-list button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.lang-list button.on {
+  color: var(--accent);
+}
+.lang-list button.on .lang-code {
+  background: var(--accent);
+  color: #1a1206;
+}
+.lang-check {
+  margin-left: auto;
+}
+@keyframes lang-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* "Careful" box in How to play */
+.rule-warn {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 176, 32, 0.14);
+  border: 1.5px solid rgba(255, 176, 32, 0.55);
+  line-height: 1.4;
+}
+.rule-warn-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffb020;
+  color: #1a1206;
+  font-weight: 900;
+  font-size: 0.85rem;
+}
+
+/* Section 3: one demo area, A swap then B discard, with tabs on top */
+.demo-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.demo-choice-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.demo-choice-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 6px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.demo-choice-tab b {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 0.72rem;
+  transition: background 0.2s, color 0.2s;
+}
+.demo-choice-tab.is-on {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.demo-choice-tab.is-on b {
+  background: var(--accent);
+  color: #1a1206;
+}
+/* B: the drawn card goes straight to the pile (tap on the pile), your cards don't move */
+.demo-swapturn--discard {
+  --sx: 0px;
+  --sy: 30px;
+  --lx: 64px;
+  --ly: 14px;
+  --hx: 288px;
+  --hy: 30px;
+  --p1: translate(8px, 51px);
+  --p2: translate(296px, 51px);
+}
+
+/* "section 6" links in How to play */
+.rule-link {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rule-link:hover {
+  text-decoration-style: solid;
+}
+.rule {
+  scroll-margin-top: 12px;
+}
+.rule.is-flash {
+  animation: rule-flash 1.6s ease-out;
+}
+@keyframes rule-flash {
+  0%,
+  35% {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+/* Section 6 outcomes: a tidy two-column table — same-width labels, descriptions lined up */
+.rule-text .outcomes {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 12px;
+  row-gap: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.14);
+}
+.rule-text .outcomes li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 8px 12px;
+  line-height: 1.35;
+}
+.rule-text .outcomes li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.rule-text .outcomes .chip {
+  justify-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 12px;
+}
+.rule-text .outcomes + .rule-warn {
+  margin-top: 14px;
+}
+/* Narrow phones: label on top, description below, so the text gets the full width. */
+@media (max-width: 520px) {
+  .rule-text .outcomes {
+    grid-template-columns: 1fr;
+  }
+  .rule-text .outcomes li {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
+  .rule-text .outcomes .chip {
+    justify-self: start;
+  }
+}
+
+/* Computer players: robot next to the name in the scores, and a note at the top of the chat */
+.score-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.score-bot {
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+}
+.chat-lines li.chat-bots {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.chat-lines li.chat-bots svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* "Made by ForSit Media" under the home screen */
+.credits {
+  width: min(1180px, 100%);
+  margin: 4px auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.credits p {
+  margin: 0;
+}
+.credits a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+.credits a:hover,
+.credits a:focus-visible {
+  text-decoration: underline;
+}
+.credits-social {
+  display: flex;
+  gap: 10px;
+}
+.credits-social a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  transition: background 0.15s, color 0.15s;
+}
+.credits-social a:hover,
+.credits-social a:focus-visible {
+  background: var(--accent);
+  color: #1a1206;
+}
+.credits-social svg {
+  width: 18px;
+  height: 18px;
 }

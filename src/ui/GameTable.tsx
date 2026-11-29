@@ -155,6 +155,7 @@ export function GameTable({
   useEffect(
     () =>
       game.onReact?.((playerId, r) => {
+        if (getPrefs().reactionsOff) return;
         playReaction(r);
         const until = Date.now() + REACTION_MS;
         setMoods((m) => ({ ...m, [playerId]: { r, until } }));
@@ -166,6 +167,7 @@ export function GameTable({
 
   // Chat (online only): bubbles over the seats, and a count of lines you haven't seen.
   const hasChat = !!game.say;
+  const botNames = s.players.filter((p) => p.isBot).map((p) => p.name);
   const sideTab = hasChat ? prefs.sideTab : 'moves';
   const [chatSheet, setChatSheet] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -855,7 +857,14 @@ export function GameTable({
             .sort((a, b) => a.total - b.total)
             .map((p) => (
               <li key={p.id} className={p.id === HUMAN_ID ? 'is-me' : ''}>
-                <span>{p.name}</span>
+                <span className="score-name">
+                  {p.name}
+                  {p.isBot && (
+                    <span className="score-bot" title={tx('Computer player')} aria-label={tx('Computer player')}>
+                      <Icon name="robot" size={14} />
+                    </span>
+                  )}
+                </span>
                 <span>
                   {handCount(p) === 1 ? tx('1 card') : tx('{n} cards', { n: handCount(p) })} · <b>{p.total}</b>
                 </span>
@@ -874,7 +883,7 @@ export function GameTable({
           </div>
         )}
         {sideTab === 'chat' ? (
-          <ChatPanel game={game} meId={HUMAN_ID} />
+          <ChatPanel game={game} meId={HUMAN_ID} bots={botNames} onlyBots={botNames.length === s.players.length - 1} />
         ) : game.showLog ? (
           !hasChat && <h3>{tx('What happened')}</h3>
         ) : (
@@ -946,7 +955,7 @@ export function GameTable({
       )}
       {hasChat && chatSheet && (
         <div className="chat-sheet" role="dialog" aria-label={tx('Chat')}>
-          <ChatPanel game={game} meId={HUMAN_ID} autoFocus />
+          <ChatPanel game={game} meId={HUMAN_ID} bots={botNames} onlyBots={botNames.length === s.players.length - 1} autoFocus />
         </div>
       )}
 

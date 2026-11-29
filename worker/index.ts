@@ -4,6 +4,9 @@ import { PedroRoom, type Env } from './room';
 
 export { PedroLobby, PedroRoom };
 
+/** Search Console (ForSit Media account). Keep it, or the site stops being verified. */
+const GOOGLE_VERIFY = 'googlef2f2fa9cdb0b3135';
+
 /**
  * Entry point on Cloudflare: `/api/room/<CODE>/ws` connects to that room,
  * everything else is the website itself (served from ./dist).
@@ -23,6 +26,10 @@ export default {
       return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(request);
     }
     if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
+    // Google Search Console ownership file: must be served at exactly this address, without a redirect.
+    if (url.pathname === `/${GOOGLE_VERIFY}.html`) {
+      return new Response(`google-site-verification: ${GOOGLE_VERIFY}.html`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

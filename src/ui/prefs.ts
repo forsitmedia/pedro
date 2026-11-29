@@ -43,6 +43,8 @@ export interface Prefs {
   deck: DeckStyle;
   /** Online games: the side panel shows the moves or the chat. */
   sideTab: 'moves' | 'chat';
+  /** Reactions turned off: you can't send them and you don't see or hear anyone else's. */
+  reactionsOff: boolean;
   lang: Lang;
 }
 
@@ -50,7 +52,7 @@ const KEY = 'pedro.prefs';
 const listeners = new Set<() => void>();
 
 function load(): Prefs {
-  const def: Prefs = { sound: true, animations: true, musicStyle: 'lounge', musicPick: 'lounge', table: 'felt', deck: 'classic', hintDetail: true, powerChoices: 0, sideTab: 'chat', lang: browserLang() };
+  const def: Prefs = { sound: true, animations: true, musicStyle: 'lounge', musicPick: 'lounge', table: 'felt', deck: 'classic', hintDetail: true, powerChoices: 0, sideTab: 'chat', reactionsOff: false, lang: browserLang() };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     // Older versions stored music as on/off.
