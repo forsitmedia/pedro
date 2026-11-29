@@ -72,11 +72,14 @@ export function GameTable({
   onRestart,
   onExit,
   restartLabel = tx('Play again'),
+  leaveNote = tx('This game against the computer will end.'),
 }: {
   game: GameConnection;
   onRestart: () => void;
   onExit: () => void;
   restartLabel?: string;
+  /** What happens to the game if you leave now (shown in the "Leave the game?" question). */
+  leaveNote?: string;
 }) {
   const HUMAN_ID = game.meId;
   const s = useSyncExternalStore(game.subscribe, game.getState);
@@ -114,6 +117,16 @@ export function GameTable({
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [showRules, setShowRules] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const toggleMusic = () => {
+    const now = getPrefs();
+    setPrefs({ musicStyle: now.musicStyle === 'off' ? now.musicPick : 'off' });
+  };
+  /** Leaving mid-game asks first: one stray tap on Home shouldn't throw a game away. */
+  const requestExit = () => {
+    if (s.phase === 'gameOver') onExit();
+    else setConfirmLeave(true);
+  };
   const [flights, setFlights] = useState<Flight[]>([]);
   const [hidden, setHidden] = useState<Record<string, number>>({});
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -706,7 +719,7 @@ export function GameTable({
   return (
     <div className={`table ${prefs.animations ? '' : 'no-anim'}`}>
       <header className="topbar">
-        <IconButton icon="home" label={tx('Back to the menu')} onClick={onExit} />
+        <IconButton icon="home" label={tx('Back to the menu')} onClick={requestExit} />
         <div className="title">
           PEDRO <span className="round">{tx('Round {n}', { n: s.round })}</span>
         </div>
@@ -717,16 +730,15 @@ export function GameTable({
             off={!prefs.sound}
             pressed={prefs.sound}
             onClick={() => setPrefs({ sound: !prefs.sound })}
+           
           />
           <IconButton
             icon="music"
             label={prefs.musicStyle === 'off' ? tx('Music off — tap to turn on (change the style in Settings)') : tx('Music on — tap to turn off')}
             off={prefs.musicStyle === 'off'}
             pressed={prefs.musicStyle !== 'off'}
-            onClick={() => {
-              const now = getPrefs();
-              setPrefs({ musicStyle: now.musicStyle === 'off' ? now.musicPick : 'off' });
-            }}
+            onClick={toggleMusic}
+           
           />
           <IconButton icon="gear" label={tx('Settings: table, deck, sound, language')} onClick={() => setShowSettings(true)} />
           <IconButton icon="help" label={tx('Rules')} onClick={() => setShowRules(true)} />
@@ -961,7 +973,7 @@ export function GameTable({
           onNext={() => run({ type: 'READY_NEXT', playerId: HUMAN_ID })}
           deadline={deadlineLeft}
           onRestart={onRestart}
-          onExit={onExit}
+          onExit={requestExit}
           moodOf={moodOf}
         />
       )}
@@ -982,6 +994,31 @@ export function GameTable({
       )}
 
       {showRules && <Rules onClose={() => setShowRules(false)} />}
+      {confirmLeave && (
+        <div className="modal-backdrop" onClick={() => setConfirmLeave(false)}>
+          <div className="modal leave-confirm" role="alertdialog" aria-labelledby="leave-title" onClick={(e) => e.stopPropagation()}>
+            <span className="leave-icon" aria-hidden>
+              <Icon name="leave" size={28} />
+            </span>
+            <h2 id="leave-title">{tx('Leave the game?')}</h2>
+            <p className="muted">{leaveNote}</p>
+            <div className="leave-actions">
+              <button className="btn btn--primary btn--big" onClick={() => setConfirmLeave(false)} autoFocus>
+                {tx('Keep playing')}
+              </button>
+              <button
+                className="btn btn--ghost"
+                onClick={() => {
+                  setConfirmLeave(false);
+                  onExit();
+                }}
+              >
+                {tx('Leave')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
     </div>
   );
@@ -1022,6 +1059,7 @@ function Hint(props: {
   const top = topDiscard(s);
   let text = '';
   let button: JSX.Element | null = null;
+  let choiceBar = false;
 
   if (s.phase === 'peek') {
     if (!s.peeked[HUMAN_ID]) text = tx('Tap 2 of your cards to look at them — only once, so memorize them!');
@@ -1057,9 +1095,16 @@ function Hint(props: {
       setPrefs({ powerChoices: n, ...(n === 3 ? { hintDetail: false } : {}) });
       onHeldMode(m);
     };
-    text = detail ? tx('You drew a {n} — a power card! What do you want to do?', { n: r }) : tx('Power card {n}', { n: r });
+    // Phones: two small buttons beside your hand (your cards stay visible), one line of text underneath.
+    const phone = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 760px)').matches;
+    choiceBar = phone;
+    text = detail
+      ? phone
+        ? `${tx('You drew a {n} — a power card! What do you want to do?', { n: r })} ${tx('…or tap the pile to throw it away.')}`
+        : tx('You drew a {n} — a power card! What do you want to do?', { n: r })
+      : tx('Power card {n}', { n: r });
     button = (
-      <div className={`choice ${detail ? '' : 'choice--compact'}`}>
+      <div className={`choice ${detail && !phone ? '' : 'choice--compact'}`}>
         <button
           className="hint-toggle"
           onClick={() => setPrefs({ hintDetail: !detail })}
@@ -1068,7 +1113,7 @@ function Hint(props: {
         >
           {detail ? '−' : '?'}
         </button>
-        {detail ? (
+        {detail && !phone ? (
           <>
             <button className="btn btn--primary" onClick={() => pick('power')}>
               {tx(POWER_USE[r])}
@@ -1126,7 +1171,7 @@ function Hint(props: {
   }
 
   return (
-    <div className={`actionbar ${myTurn || s.phase === 'lastCall' || (s.phase === 'peek' && !s.ready[HUMAN_ID]) ? 'is-urgent' : ''}`}>
+    <div className={`actionbar ${choiceBar ? 'actionbar--choice' : ''} ${myTurn || s.phase === 'lastCall' || (s.phase === 'peek' && !s.ready[HUMAN_ID]) ? 'is-urgent' : ''}`}>
       <p className="hint">
         {props.deadline !== null && props.deadline <= 20 && <span className="timer">⏱ {props.deadline}s</span>} {text}
       </p>

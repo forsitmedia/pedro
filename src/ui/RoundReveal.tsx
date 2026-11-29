@@ -123,7 +123,7 @@ export function RoundReveal({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** A player's hand exactly as it lay on the table (same spots, gaps included), flipped one card at a time. */
-  const seat = (playerId: string) => {
+  const seat = (playerId: string, spot?: number) => {
     const i = order.findIndex((r) => r.playerId === playerId);
     const r = order[i];
     const p = getPlayer(s, playerId);
@@ -139,7 +139,7 @@ export function RoundReveal({
     return (
       <div
         key={playerId}
-        className={`reveal-seat ${isWinner ? 'is-winner' : ''} ${playerId === meId ? 'is-me' : ''} ${started ? 'is-started' : ''}`}
+        className={`reveal-seat ${spot !== undefined ? `reveal-o${spot}` : ''} ${isWinner ? 'is-winner' : ''} ${playerId === meId ? 'is-me' : ''} ${started ? 'is-started' : ''}`}
         style={{ '--cols': cols, ...(cols > 3 ? { '--cw': `calc(var(--base-cw) * ${3 / cols})` } : {}) } as CSSProperties}
       >
         <div className="reveal-name">
@@ -172,6 +172,10 @@ export function RoundReveal({
     );
   };
 
+  // Opponents in table order, starting from the player after you — so everyone sits where they sat.
+  const myIndex = Math.max(0, s.players.findIndex((p) => p.id === meId));
+  const opponents = [...s.players.slice(myIndex + 1), ...s.players.slice(0, myIndex)];
+
   return (
     <div className="reveal-screen" role="dialog" aria-label={tx('Round {n} results', { n: s.round })}>
       {(stage === 'reveal' || stage === 'winner') && (
@@ -194,7 +198,7 @@ export function RoundReveal({
             </button>
           </header>
           <div className="reveal-table">
-            <div className="reveal-opps">{s.players.filter((p) => p.id !== meId).map((p) => seat(p.id))}</div>
+            <div className={`reveal-opps reveal-opps--n${opponents.length}`}>{opponents.map((p, i) => seat(p.id, i))}</div>
             <div className="reveal-mine">{seat(meId)}</div>
           </div>
         </div>

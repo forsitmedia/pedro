@@ -6268,3 +6268,759 @@ html:has(.table) .alien-peek {
   width: 18px;
   height: 18px;
 }
+
+/* ───────────── phone home: compact header, folding profile, compact online cards ───────────── */
+
+/* Windows fit the part of the screen you can actually see (Safari's bars included),
+   so the ✕ is never pushed above the top edge. */
+.modal-backdrop {
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+.modal {
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.rules--visual {
+  max-height: min(88vh, 900px);
+  max-height: min(calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 900px);
+}
+/* The title bar (with its ✕) stays put while the window scrolls. */
+.modal .sheet-head {
+  position: sticky;
+  top: -22px;
+  z-index: 3;
+  margin: -22px -22px 0;
+  padding: 16px 22px 10px;
+  background: var(--modal-bg, #123d2e);
+}
+
+/* Logo: the crowned P only shows on small phones. */
+.logo-mark {
+  display: none;
+}
+
+/* Profile: the level row is a button that opens the stats — on phones only. */
+.profile-toggle {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  pointer-events: none;
+}
+.profile-toggle-label {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .profile-panel {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-areas:
+      'avatar name'
+      'avatar toggle'
+      'stats stats'
+      'note note';
+    column-gap: 14px;
+    row-gap: 6px;
+    align-items: center;
+    text-align: left;
+    padding: 14px 16px;
+  }
+  .profile-avatar {
+    grid-area: avatar;
+    grid-row: avatar;
+    width: 64px;
+    height: 64px;
+  }
+  .profile-edit {
+    width: 24px;
+    height: 24px;
+    right: -2%;
+    bottom: -2%;
+    border-width: 2px;
+  }
+  .profile-edit .icon {
+    width: 12px;
+    height: 12px;
+  }
+  .profile-name {
+    grid-area: name;
+    font-size: 1.3rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+    align-self: end;
+  }
+  /* The pencil on the avatar already opens the editor. */
+  .profile-panel .profile-edit-btn {
+    display: none;
+  }
+  .profile-toggle {
+    grid-area: toggle;
+    pointer-events: auto;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: start;
+    min-height: 34px;
+    border-radius: 12px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .profile-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .profile-toggle .level-bar {
+    flex: 1;
+    min-width: 0;
+    gap: 5px;
+    margin: 0;
+  }
+  .profile-toggle .level-bar-top {
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .profile-toggle .league-badge {
+    font-size: 0.65rem;
+    padding: 1px 7px;
+  }
+  .profile-toggle .level-track {
+    height: 7px;
+  }
+  .profile-toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  /* With a level showing, the arrow alone says "tap me". */
+  .profile-toggle:has(.level-bar) .profile-toggle-text {
+    display: none;
+  }
+  .profile-toggle:not(:has(.level-bar)) .profile-toggle-label {
+    flex: 1;
+  }
+  .profile-chevron {
+    transform: rotate(90deg);
+    transition: transform 0.2s;
+    color: var(--accent);
+  }
+  .profile-panel.is-open .profile-chevron {
+    transform: rotate(-90deg);
+  }
+  .profile-panel .stats {
+    grid-area: stats;
+    margin-top: 6px;
+    gap: 6px;
+  }
+  .profile-panel .stat {
+    padding: 8px 10px;
+  }
+  .profile-panel .stat b {
+    font-size: 1.15rem;
+  }
+  .profile-panel .profile-note {
+    grid-area: note;
+    margin: 0;
+  }
+  .profile-panel:not(.is-open) .stats,
+  .profile-panel:not(.is-open) .profile-note {
+    display: none;
+  }
+  .profile-panel.is-open .stats {
+    animation: stats-open 0.2s ease-out;
+  }
+  @keyframes stats-open {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .home {
+    padding-top: max(10px, env(safe-area-inset-top));
+    gap: 14px;
+  }
+  .home-grid {
+    gap: 14px;
+  }
+  /* Small screens: title sheets keep their ✕ in reach. */
+  .modal .sheet-head {
+    top: -16px;
+    margin: -16px -16px 0;
+    padding: 12px 16px 8px;
+  }
+  .modal .sheet-head h2 {
+    font-size: 1.5rem;
+  }
+  .rules--visual .sheet-close {
+    position: sticky;
+    top: 0;
+    float: right;
+    align-self: flex-end;
+    margin: -6px -6px -34px 0;
+    z-index: 3;
+  }
+
+  /* Play online: same content, less height. */
+  .online-panel {
+    gap: 12px;
+  }
+  .action-card {
+    padding: 12px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+  .action-card-head {
+    align-items: center;
+  }
+  .action-card--quick .action-card-head {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+    margin: 0;
+  }
+  .action-icon,
+  .action-card--quick .action-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .action-icon .icon,
+  .action-card--quick .action-icon .icon {
+    width: 22px;
+    height: 22px;
+  }
+  .action-card-head h3 {
+    margin: 0 0 2px;
+    font-size: 1.05rem;
+  }
+  .panel .action-card-head .muted {
+    font-size: 0.8rem;
+  }
+  .action-card .btn--big {
+    padding: 11px 16px;
+    font-size: 1rem;
+  }
+  .vis-option {
+    gap: 4px;
+    padding: 8px 6px;
+  }
+  .vis-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .vis-icon .icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .logo-mark {
+    display: block;
+    width: 46px;
+    height: 46px;
+    filter: drop-shadow(0 3px 0 #1a1206);
+  }
+  .logo .logo-word,
+  .logo .flag {
+    display: none;
+  }
+  .home-top {
+    gap: 10px;
+  }
+  .home-top .topbar-right {
+    gap: 8px;
+  }
+  .howto-btn {
+    height: 40px;
+    padding: 0 14px 0 10px;
+    gap: 6px;
+    font-size: 0.92rem;
+    white-space: nowrap;
+    border-width: 2px;
+    box-shadow: 0 3px 0 #1a1206;
+  }
+  .home-top .icon-btn {
+    --size: 40px;
+  }
+}
+
+/* ───────────── table header: menu on phones, "leave?" question, rejoin bar ───────────── */
+.leave-confirm {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 24px 20px 18px;
+}
+.leave-confirm h2 {
+  margin: 4px 0 0;
+  font-size: 1.4rem;
+}
+.leave-confirm p {
+  margin: 0 0 8px;
+  line-height: 1.4;
+}
+.leave-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #1a1206;
+  border: 2.5px solid #1a1206;
+}
+.leave-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.leave-actions .btn--ghost {
+  border: none;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.rejoin-bar {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 18px;
+  background: rgba(255, 204, 51, 0.12);
+  border: 2px solid var(--accent);
+  animation: stats-open 0.25s ease-out;
+}
+.rejoin-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.25);
+}
+.rejoin-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rejoin-text .muted {
+  margin: 0 !important;
+}
+.rejoin-bar .btn--small {
+  padding: 8px 16px;
+  font-size: 0.95rem;
+}
+.rejoin-close {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  box-shadow: none;
+  border-color: transparent;
+}
+
+@media (max-width: 760px) {
+  .rejoin-bar {
+    gap: 10px;
+    padding: 8px 8px 8px 12px;
+  }
+  .rejoin-text b {
+    font-size: 0.92rem;
+  }
+}
+
+/* ───────────── phone table: everything you need fits the visible screen ───────────── */
+@media (max-width: 760px) {
+  /* Your cards size to the height you can actually see (Safari's bars included). */
+  .seat--me,
+  .felt--n4 .seat--me,
+  .felt--n5 .seat--me {
+    --seat-cw: min(66px, 16vw, 8.2svh);
+    padding: 6px 8px 8px;
+  }
+  .seat--me .seat-head {
+    margin-bottom: 4px;
+  }
+  /* Opponents around the table stay a touch smaller, so the whole circle fits the screen. */
+  .seat--opp .hand {
+    --cw: min(35px, calc(100cqw / (max(var(--cols, 2), 2) * 1.2)));
+  }
+  .seat--me .actionbar.is-urgent {
+    padding: 8px 12px;
+  }
+  .actionbar .hint {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 760px) {
+  /* Opponents: name on its own line, score underneath, so names stop getting cut to "Lu…". */
+  .seat--opp .seat-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 5px;
+    row-gap: 0;
+    align-items: center;
+    line-height: 1.15;
+  }
+  .seat--opp .seat-head .seat-avatar {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+  .seat--opp .seat-head .seat-name {
+    grid-column: 2;
+    grid-row: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .seat--opp .seat-head .seat-score {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 0.66rem;
+    opacity: 0.8;
+  }
+  .seat--opp .seat-head > :not(.seat-avatar):not(.seat-name):not(.seat-score) {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+@media (max-width: 760px) and (max-height: 620px) {
+  /* Short screens (iPhone SE with Safari's bars): slightly smaller opponents and gaps. */
+  .seat--opp .hand {
+    --cw: min(30px, calc(100cqw / (max(var(--cols, 2), 2) * 1.2)));
+  }
+  .seat--me,
+  .felt--n4 .seat--me,
+  .felt--n5 .seat--me {
+    --seat-cw: min(60px, 16vw, 6.5svh);
+  }
+  .felt {
+    gap: 6px 6px;
+    padding-top: 6px;
+  }
+  .center,
+  .felt--n4 .center,
+  .felt--n5 .center {
+    --cw: min(42px, 11vw);
+  }
+  .topbar {
+    padding-bottom: 4px;
+  }
+}
+@media (max-width: 760px) {
+  /* The opponent across the table gets a wider seat, so a long name still fits. */
+  .felt--n3 > .area-o1 {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 44%;
+  }
+}
+@media (max-width: 760px) {
+  /* The floating buttons sit beside your cards, not on top of the instructions at the bottom. */
+  .reaction-bar {
+    bottom: calc(env(safe-area-inset-bottom) + 96px);
+  }
+  .chat-fab:not(.is-open) {
+    bottom: calc(env(safe-area-inset-bottom) + 152px);
+  }
+}
+@media (max-width: 760px) {
+  /* The table takes the whole screen; scores and the move list wait below — scroll down to see them. */
+  .felt {
+    min-height: calc(100svh - 46px - env(safe-area-inset-top));
+    align-content: stretch;
+  }
+  .felt > .seat--me {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+/* ───────────── phone: round results that fit one screen ───────────── */
+@media (max-width: 640px) {
+  .reveal {
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .reveal-head h2 {
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+  .reveal-caller {
+    font-size: 0.9rem;
+  }
+  .reveal-skip {
+    padding: 8px 14px;
+    font-size: 0.9rem;
+  }
+  .reveal-table {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  /* Opponents in a tidy grid: 3 across (2 when there are 2 or 4). */
+  .reveal-opps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .reveal-opps--n1 {
+    grid-template-columns: minmax(0, 0.5fr);
+    justify-content: center;
+  }
+  .reveal-opps--n2,
+  .reveal-opps--n4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reveal-opps .reveal-seat {
+    container-type: inline-size;
+    min-width: 0;
+    padding: 8px 6px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  .reveal-opps .reveal-seat.is-winner {
+    transform: none;
+  }
+  /* Cards sized to the seat, so even a 7-card penalty hand fits. */
+  .reveal-opps .reveal-seat .hand {
+    --cw: min(36px, calc(100cqw / (var(--cols, 2) * 1.22)));
+  }
+  .reveal-seat .reveal-name {
+    max-width: 100%;
+    font-size: 0.85rem;
+    gap: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .reveal-opps .reveal-body {
+    gap: 2px;
+  }
+  .reveal-opps .reveal-sum {
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+  .reveal-stamp {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+  }
+  /* Your hand: cards fit the screen height, total beside them. */
+  .reveal-mine .reveal-seat {
+    --base-cw: min(54px, 13vw, 7.5svh);
+    width: 100%;
+    padding: 10px 12px;
+  }
+  .reveal-mine .reveal-body {
+    flex-direction: row;
+    gap: 18px;
+  }
+  .reveal-mine .reveal-sum {
+    font-size: 2.4rem;
+  }
+  /* The reactions button would sit on top of the results. */
+  html:has(.reveal-screen) .reaction-bar,
+  html:has(.reveal-screen) .chat-fab {
+    display: none;
+  }
+
+  /* Final scores: compact rows, so everyone plus the buttons fit. */
+  .standings {
+    gap: 12px;
+    padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+  }
+  .standings h2 {
+    font-size: 1.35rem;
+  }
+  .standings-list {
+    gap: 6px;
+  }
+  .standings-row {
+    padding: 8px 10px;
+    gap: 4px 10px;
+    font-size: 0.95rem;
+    border-radius: 14px;
+  }
+  .standings-total {
+    font-size: 1.4em;
+  }
+  .standings-progress .progress-text {
+    font-size: 0.7em;
+  }
+  .standings-buttons .btn {
+    padding: 10px 26px;
+    font-size: 1rem;
+  }
+}
+
+/* ───────────── phone: the power question sits beside your hand ───────────── */
+@media (max-width: 760px) {
+  /* The bar's text and buttons become separate pieces of your seat. */
+  .seat-body > .actionbar--choice {
+    display: contents;
+  }
+  .seat-body > .actionbar--choice > .hint {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 4px 0 0;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(255, 204, 51, 0.12);
+    border: 2px solid var(--accent);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-align: center;
+  }
+  .seat-body > .actionbar--choice > .choice {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    align-self: center;
+    position: relative;
+    width: min(118px, 100%);
+    animation: choice-pop 0.2s ease-out;
+  }
+  .actionbar--choice .choice-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .actionbar--choice .choice-row .btn {
+    min-height: 0;
+    padding: 8px 6px;
+    font-size: 1rem;
+    line-height: 1.1;
+    border-radius: 14px;
+  }
+  .actionbar--choice .choice-row .btn small {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+  .actionbar--choice .hint-toggle {
+    top: -12px;
+    right: -10px;
+    width: 24px;
+    height: 24px;
+    font-size: 0.85rem;
+    z-index: 2;
+  }
+}
+@keyframes choice-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+@media (max-width: 640px) {
+  /* Results laid out like the table: across from you on top, left and right at the sides, you below — centered. */
+  .reveal-table {
+    justify-content: center;
+    gap: 14px;
+  }
+  .reveal-opps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .reveal-opps--n1 {
+    grid-template-columns: minmax(0, 0.5fr);
+    grid-template-areas: 'o0';
+  }
+  .reveal-opps--n2 {
+    grid-template-areas: 'o0 o1';
+  }
+  .reveal-opps--n3 {
+    grid-template-areas: 'o1 o1' 'o0 o2';
+  }
+  .reveal-opps--n3 .reveal-o1 {
+    justify-self: center;
+    width: calc(50% - 4px);
+  }
+  .reveal-opps--n4 {
+    grid-template-areas: 'o1 o2' 'o0 o3';
+  }
+  .reveal-opps--n5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'o1 o2 o3' 'o0 . o4';
+  }
+  .reveal-o0 { grid-area: o0; }
+  .reveal-o1 { grid-area: o1; }
+  .reveal-o2 { grid-area: o2; }
+  .reveal-o3 { grid-area: o3; }
+  .reveal-o4 { grid-area: o4; }
+  /* Name and total side by side under the cards would crowd; total sits right of the cards when there's room. */
+  .reveal-opps--n1 .reveal-body,
+  .reveal-opps--n2 .reveal-body,
+  .reveal-opps--n3 .reveal-body,
+  .reveal-opps--n4 .reveal-body {
+    flex-direction: row;
+    gap: 10px;
+  }
+  .reveal-opps--n1 .reveal-seat .hand,
+  .reveal-opps--n2 .reveal-seat .hand,
+  .reveal-opps--n3 .reveal-seat .hand,
+  .reveal-opps--n4 .reveal-seat .hand {
+    --cw: min(36px, calc((100cqw - 54px) / (var(--cols, 2) * 1.2)));
+  }
+}
+@media (max-width: 760px) {
+  .seat-body > .actionbar--choice .choice .hint-toggle {
+    top: -11px;
+    right: -11px;
+    left: auto;
+  }
+}
+@media (max-width: 640px) {
+  /* Bot reactions on the results stay small, so they don't hide anyone's cards. */
+  .reveal-opps .reaction-pop {
+    zoom: 0.55;
+  }
+}
+@media (max-width: 760px) {
+  /* No ?/− toggle beside your hand: the line underneath already says what to do. */
+  .seat-body > .actionbar--choice .choice .hint-toggle {
+    display: none;
+  }
+  /* Slimmer buttons. */
+  .seat-body > .actionbar--choice > .choice {
+    width: min(104px, 100%);
+  }
+  .actionbar--choice .choice-row {
+    gap: 6px;
+  }
+  .seat-body > .actionbar--choice .choice-row .btn {
+    padding: 6px 8px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    border-radius: 12px;
+    border-width: 2px;
+    box-shadow: 0 2px 0 #1a1206;
+    gap: 1px;
+  }
+  .seat-body > .actionbar--choice .choice-row .btn small {
+    font-size: 0.62rem;
+    font-weight: 600;
+  }
+  .seat-body > .actionbar--choice .choice-power .icon {
+    width: 12px;
+    height: 12px;
+  }
+}

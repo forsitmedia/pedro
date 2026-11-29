@@ -18,6 +18,7 @@ import { AvatarMaker, SettingsPanel, TableBackdrop } from './Personalize';
 import { getProfile, useProfile } from './profile';
 import { BOT_NAMES } from '../game/runner';
 import { t } from '../i18n';
+import { forgetTable, lastTable } from './lastTable';
 import { usePrefs } from './prefs';
 
 const SETUP_KEY = 'pedro.setup';
@@ -120,6 +121,8 @@ export function App() {
   const profile = useProfile();
   const [maker, setMaker] = useState<'first' | 'edit' | null>(() => (getProfile().created ? null : 'first'));
   const [showSettings, setShowSettings] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [, setBackDismissed] = useState(0);
   const setName = (playerName: string) => saveSetup({ ...setup, playerName });
   // Friends and the ranking show your name and avatar.
   useEffect(() => setLobbyPlayer(setup.playerName.trim(), profile.avatar), [setup.playerName, profile.avatar]);
@@ -153,22 +156,48 @@ export function App() {
   } else {
     const st = profile.stats;
     const name = setup.playerName.trim();
+    const back = lastTable();
     screen = (
       <div className="home">
         <header className="home-top">
           <h1 className="logo">
-            PEDRO <Icon name="flag" size={40} className="flag" />
+            {/* Phones: just the crowned P, so the buttons get the room. */}
+            <img className="logo-mark" src="/favicon.svg" alt="" width={48} height={48} />
+            <span className="logo-word">PEDRO</span> <Icon name="flag" size={40} className="flag" />
           </h1>
           <div className="topbar-right">
             <IconButton icon="gear" label={t('Settings: table, deck, sound, language')} onClick={() => setShowSettings(true)} />
             <button className="howto-btn" onClick={() => setShowRules(true)}>
-              <Icon name="help" size={20} /> {t('How to play')}
+              <Icon name="help" size={20} /> <span>{t('How to play')}</span>
             </button>
           </div>
         </header>
 
+          {back && (
+            <div className="rejoin-bar" role="status">
+              <span className="rejoin-dot" aria-hidden />
+              <div className="rejoin-text">
+                <b>{t('Your game is still going')}</b>
+                <span className="muted small">{t('Table {code} · the computer is playing for you', { code: back.code })}</span>
+              </div>
+              <button className="btn btn--primary btn--small" onClick={() => openRoom(back.code, false, back.mode)}>
+                {t('Rejoin')}
+              </button>
+              <button
+                className="icon-btn icon-btn--small rejoin-close"
+                aria-label={t('Close')}
+                onClick={() => {
+                  forgetTable();
+                  setBackDismissed((n) => n + 1);
+                }}
+              >
+                <Icon name="close" size="55%" />
+              </button>
+            </div>
+          )}
+
         <main className="home-grid">
-          <section className="panel profile-panel">
+          <section className={`panel profile-panel ${statsOpen ? 'is-open' : ''}`}>
             <button className="profile-avatar" onClick={() => setMaker('edit')} aria-label={t('Edit your avatar')}>
               <Avatar code={profile.avatar} size="100%" />
               <span className="profile-edit">
@@ -176,11 +205,18 @@ export function App() {
               </span>
             </button>
             <h2 className="profile-name">{name || t('Who are you?')}</h2>
-            <button className="btn btn--small" onClick={() => setMaker('edit')}>
+            <button className="btn btn--small profile-edit-btn" onClick={() => setMaker('edit')}>
               {t('Edit player')}
             </button>
-            {name && <MyLevel />}
-            <div className="stats">
+            {/* On phones the stats fold away under the level: tap to open, tap again to close. */}
+            <button className="profile-toggle" onClick={() => setStatsOpen((o) => !o)} aria-expanded={statsOpen} aria-controls="my-stats">
+              {name && <MyLevel />}
+              <span className="profile-toggle-label">
+                <span className="profile-toggle-text">{t('Your stats')}</span>
+                <Icon name="chevron" size={16} className="profile-chevron" />
+              </span>
+            </button>
+            <div className="stats" id="my-stats">
               <Stat label={t('Games')} value={st.games} />
               <Stat label={t('Wins')} value={st.wins} />
               <Stat label={t('Rounds won')} value={st.roundWins} />
@@ -188,7 +224,7 @@ export function App() {
               <Stat label={t('Best round')} value={st.bestRound ?? '—'} />
               <Stat label={t('Win rate')} value={st.games ? `${Math.round((st.wins / st.games) * 100)}%` : '—'} />
             </div>
-            <p className="muted small">{t('Your stats are saved on this device.')}</p>
+            <p className="muted small profile-note">{t('Your stats are saved on this device.')}</p>
           </section>
 
           <section className="panel play-panel">
