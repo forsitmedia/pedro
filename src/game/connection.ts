@@ -1,5 +1,5 @@
 import type { Action, GameState } from '../engine/types';
-import type { ChatLine, Reaction } from '../online/protocol';
+import type { ChatLine, Friendship, MeInfo, Reaction } from '../online/protocol';
 
 /** What the game table needs, whether the game runs in this browser or on the server. */
 export interface GameConnection {
@@ -16,8 +16,8 @@ export interface GameConnection {
   getTurnDeadline(): number | null;
   /** Online: is this player disconnected right now? */
   isAway?(playerId: string): boolean;
-  /** Online: can you send this player a friend request from the table? */
-  canBefriend?(playerId: string): boolean;
+  /** Online: who this player is to you (null: yourself, a bot, or someone without a profile). */
+  friendship?(playerId: string, me: MeInfo | null): Friendship | null;
   befriend?(playerId: string): void;
   /** Show a reaction (laugh, cry…) on your avatar, for everyone at the table. */
   react?(r: Reaction): void;

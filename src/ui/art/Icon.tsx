@@ -33,7 +33,8 @@ export type IconName =
   | 'trophy'
   | 'flag'
   | 'chat'
-  | 'globe';
+  | 'globe'
+  | 'person';
 
 const INK = '#1a1206';
 
@@ -60,6 +61,12 @@ export function Icon({ name, size = 24, className, style, title }: { name: IconN
 }
 
 const PATHS: Record<IconName, JSX.Element> = {
+  person: (
+    <>
+      <circle cx="12" cy="8" r="4.2" fill="currentColor" stroke="none" />
+      <path d="M4 20.5c0-4.4 3.6-7.2 8-7.2s8 2.8 8 7.2Z" fill="currentColor" stroke="none" />
+    </>
+  ),
   globe: (
     <>
       <circle cx="12" cy="12" r="8.6" />

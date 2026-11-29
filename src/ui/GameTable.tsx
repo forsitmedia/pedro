@@ -28,6 +28,7 @@ import { ReactionBar, ReactionPop, REACTION_MS } from './Reactions';
 import type { Reaction } from '../online/protocol';
 import { BUBBLE_MS, ChatBubble, ChatPanel } from './Chat';
 import { en } from '../i18n/mark';
+import { useLobby } from '../online/lobby';
 
 type Tone = 'info' | 'good' | 'bad' | 'big' | 'error';
 interface Toast {
@@ -80,6 +81,7 @@ export function GameTable({
   const HUMAN_ID = game.meId;
   const s = useSyncExternalStore(game.subscribe, game.getState);
   const prefs = usePrefs();
+  const lobbyMe = useLobby().me;
   const reducedMotion = () => !prefs.animations || systemReducedMotion();
   const me = getPlayer(s, HUMAN_ID)!;
   const cur = currentPlayer(s);
@@ -622,6 +624,39 @@ export function GameTable({
     </div>
   );
 
+  /** Next to a rival's name: a person for friends, a tick once asked, a + to add (or accept) them. */
+  const friendMark = (p: Player) => {
+    const f = game.friendship?.(p.id, lobbyMe);
+    if (!f) return null;
+    if (f === 'friend')
+      return (
+        <span className="friend-mark" title={tx('{name} is your friend', { name: p.name })}>
+          <Icon name="person" size={14} title={tx('{name} is your friend', { name: p.name })} />
+        </span>
+      );
+    if (f === 'sent')
+      return (
+        <span className="friend-mark friend-mark--sent" title={tx('Request sent')}>
+          <Icon name="check" size={11} title={tx('Request sent')} />
+        </span>
+      );
+    const label = f === 'asked' ? tx('Accept {name}', { name: p.name }) : tx('Send {name} a friend request', { name: p.name });
+    return (
+      <button
+        className={`befriend ${f === 'asked' ? 'befriend--asked' : ''}`}
+        title={label}
+        aria-label={label}
+        onClick={(e) => {
+          e.stopPropagation();
+          game.befriend?.(p.id);
+          refresh((n) => n + 1);
+        }}
+      >
+        <Icon name="plus" size={12} />
+      </button>
+    );
+  };
+
   const badges = (p: Player) => (
     <>
       {s.pedro?.callerId === p.id && <span className="badge badge--pedro">Pedro!</span>}
@@ -712,20 +747,7 @@ export function GameTable({
               <div className="seat-head">
                 <Avatar code={avatarFor(p)} size={28} className="seat-avatar" bot={p.isBot} mood={moodOf(p.id)} />
                 <span className="seat-name">{p.name}</span>
-                {game.canBefriend?.(p.id) && (
-                  <button
-                    className="befriend"
-                    title={tx('Send {name} a friend request', { name: p.name })}
-                    aria-label={tx('Send {name} a friend request', { name: p.name })}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      game.befriend?.(p.id);
-                      refresh((n) => n + 1);
-                    }}
-                  >
-                    <Icon name="plus" size={12} />
-                  </button>
-                )}
+                {friendMark(p)}
                 <span className="seat-score">
                   {p.total}
                   {limitText}

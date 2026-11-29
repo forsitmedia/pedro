@@ -539,7 +539,7 @@ export class PedroRoom extends DurableObject<Env> {
       key: this.visibility === 'private' ? this.key : undefined,
       hostId: this.hostId,
       seats: [
-        ...this.seats.map((s) => ({ id: s.id, name: s.name, avatar: s.avatar, isBot: false, connected: s.connected, social: !!s.pid })),
+        ...this.seats.map((s) => ({ id: s.id, name: s.name, avatar: s.avatar, isBot: false, connected: s.connected, social: !!s.pid, playerId: s.pid })),
         ...this.botSeats.map((b) => ({ id: b.id, name: b.name, isBot: true, connected: true })),
       ],
       settings: this.settings,
