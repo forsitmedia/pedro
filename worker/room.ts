@@ -4,6 +4,7 @@ import { viewFor } from '../src/engine/view';
 import type { Action } from '../src/engine/types';
 import { BOT_NAMES, GameRunner, type RunnerSnapshot } from '../src/game/runner';
 import type { PedroLobby } from './lobby';
+import type { PedroStats } from './stats';
 import { censor, cleanName } from '../src/online/names';
 import {
   DEFAULT_SETTINGS,
@@ -81,6 +82,9 @@ interface Conn {
 export interface Env {
   ROOMS: DurableObjectNamespace<PedroRoom>;
   LOBBY: DurableObjectNamespace<PedroLobby>;
+  STATS: DurableObjectNamespace<PedroStats>;
+  /** Password for the private /admin page (`npx wrangler secret put ADMIN_KEY`). */
+  ADMIN_KEY?: string;
   ASSETS: Fetcher;
 }
 

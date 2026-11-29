@@ -20,6 +20,7 @@ import { Rules } from './Rules';
 import { RoundReveal } from './RoundReveal';
 import { gridPos } from './layout';
 import { getPrefs, setPrefs, usePrefs } from './prefs';
+import { trackEvent } from '../analytics';
 import { Icon, IconButton } from './art/Icon';
 import { Avatar, avatarFor } from './art/Avatar';
 import { SettingsPanel } from './Personalize';
@@ -73,6 +74,7 @@ export function GameTable({
   onExit,
   restartLabel = tx('Play again'),
   leaveNote = tx('This game against the computer will end.'),
+  online = false,
 }: {
   game: GameConnection;
   onRestart: () => void;
@@ -80,6 +82,8 @@ export function GameTable({
   restartLabel?: string;
   /** What happens to the game if you leave now (shown in the "Leave the game?" question). */
   leaveNote?: string;
+  /** Online table (for the private site stats). */
+  online?: boolean;
 }) {
   const HUMAN_ID = game.meId;
   const s = useSyncExternalStore(game.subscribe, game.getState);
@@ -118,6 +122,10 @@ export function GameTable({
   const [showRules, setShowRules] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Private site stats: one "finished" per game you see through to the end.
+  useEffect(() => {
+    if (s.phase === 'gameOver') trackEvent(online ? 'finish_online' : 'finish_local');
+  }, [s.phase === 'gameOver']);
   const toggleMusic = () => {
     const now = getPrefs();
     setPrefs({ musicStyle: now.musicStyle === 'off' ? now.musicPick : 'off' });

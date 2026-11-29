@@ -19,6 +19,7 @@ import { getProfile, useProfile } from './profile';
 import { BOT_NAMES } from '../game/runner';
 import { t } from '../i18n';
 import { forgetTable, lastTable } from './lastTable';
+import { trackEvent } from '../analytics';
 import { usePrefs } from './prefs';
 
 const SETUP_KEY = 'pedro.setup';
@@ -111,6 +112,7 @@ export function App() {
       /* private mode */
     }
     game?.destroy();
+    trackEvent('play_local');
     const g = new LocalGame({ ...setup, avatar: getProfile().avatar, botNames });
     setBotNames(shuffledBots());
     if (import.meta.env.DEV) (window as unknown as { __pedro: LocalGame }).__pedro = g; // for testing in the console
@@ -180,7 +182,10 @@ export function App() {
                 <b>{t('Your game is still going')}</b>
                 <span className="muted small">{t('Table {code} · the computer is playing for you', { code: back.code })}</span>
               </div>
-              <button className="btn btn--primary btn--small" onClick={() => openRoom(back.code, false, back.mode)}>
+              <button className="btn btn--primary btn--small" onClick={() => {
+                  trackEvent('rejoin');
+                  openRoom(back.code, false, back.mode);
+                }}>
                 {t('Rejoin')}
               </button>
               <button
