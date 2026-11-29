@@ -9,6 +9,7 @@ import { Avatar, avatarFor } from './art/Avatar';
 import { Icon } from './art/Icon';
 import { VisibilityPicker } from './VisibilityPicker';
 import { InviteOnline } from './PlayInvites';
+import { useLobby } from '../online/lobby';
 import { rich, t, tServer } from '../i18n';
 
 interface Props {
@@ -89,6 +90,7 @@ export function OnlineRoom({ code, defaultName, autoJoin, mode, inviteKey, onNam
 
 function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
   useSyncExternalStore(game.subscribe, () => game.version);
+  const lobbyMe = useLobby().me;
   const [showRules, setShowRules] = useState(false);
   const [copied, setCopied] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
@@ -244,11 +246,28 @@ function Room({ game, onExit }: { game: OnlineGame; onExit: () => void }) {
                 {s.name}
                 {s.id === game.meId && <span className="muted"> {t('(you)')}</span>}
                 {s.id === room?.hostId && <span className="badge">{t('host')}</span>}
-                {game.canBefriend(s.id) && (
-                  <button className="btn btn--small seat-befriend" onClick={() => game.befriend(s.id)}>
-                    <Icon name="plus" size={14} /> {t('Add friend')}
-                  </button>
-                )}
+                {(() => {
+                  const f = game.friendship(s.id, lobbyMe);
+                  if (f === 'friend')
+                    return (
+                      <span className="seat-befriend seat-friend">
+                        <Icon name="person" size={16} /> {t('Friend')}
+                      </span>
+                    );
+                  if (f === 'sent')
+                    return (
+                      <span className="seat-befriend muted small">
+                        <Icon name="check" size={14} /> {t('Request sent')}
+                      </span>
+                    );
+                  if (f === 'add' || f === 'asked')
+                    return (
+                      <button className="btn btn--small seat-befriend" onClick={() => game.befriend(s.id)}>
+                        <Icon name="plus" size={14} /> {f === 'asked' ? t('Accept') : t('Add friend')}
+                      </button>
+                    );
+                  return null;
+                })()}
               </li>
             ))}
             {Array.from({ length: settings?.bots ?? 0 }, (_, i) => (

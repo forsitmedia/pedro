@@ -569,4 +569,5 @@ export const es: Dict = {
   "{names} are computer players and don't read the chat.": "{names} son jugadores de la computadora y no leen el chat.",
   "Made with ♥ by": "Hecho con ♥ por",
   "creative company": "estudio creativo",
+  "{name} is your friend": "{name} es tu amigo",
 };

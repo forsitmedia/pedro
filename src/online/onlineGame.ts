@@ -2,7 +2,7 @@ import type { Action, GameState } from '../engine/types';
 import { en } from '../i18n/mark';
 import type { GameConnection } from '../game/connection';
 import { getIdentity } from './identity';
-import type { ChatLine, ClientMsg, Reaction, RoomInfo, RoomSettings, ServerMsg, Visibility } from './protocol';
+import type { ChatLine, ClientMsg, Friendship, MeInfo, Reaction, RoomInfo, RoomSettings, ServerMsg, Visibility } from './protocol';
 
 export type ConnStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
@@ -102,8 +102,20 @@ export class OnlineGame implements GameConnection {
     };
   };
 
-  canBefriend = (playerId: string) =>
-    playerId !== this.meId && !this.befriended.has(playerId) && !!this.room?.seats.find((s) => s.id === playerId && s.social && !s.isBot);
+  /** Checked against your real friend list (from the lobby), not just what you clicked at this table. */
+  friendship = (playerId: string, me: MeInfo | null): Friendship | null => {
+    if (playerId === this.meId) return null;
+    const seat = this.room?.seats.find((s) => s.id === playerId && s.social && !s.isBot);
+    if (!seat) return null;
+    const pid = seat.playerId;
+    if (me && pid) {
+      if (pid === me.id) return null;
+      if (me.friends.some((f) => f.id === pid)) return 'friend';
+      if (me.sent.some((p) => p.id === pid)) return 'sent';
+      if (me.requests.some((p) => p.id === pid)) return this.befriended.has(playerId) ? 'friend' : 'asked';
+    }
+    return this.befriended.has(playerId) ? 'sent' : 'add';
+  };
 
   befriend = (playerId: string) => {
     this.befriended.add(playerId);

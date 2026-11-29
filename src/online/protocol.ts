@@ -65,7 +65,12 @@ export interface SeatInfo {
   connected: boolean;
   /** Has an online profile (so you can send a friend request from the table). */
   social?: boolean;
+  /** Their public player id (to tell whether they're already your friend). */
+  playerId?: string;
 }
+
+/** Who someone at your table is to you: a friend, asked by you, asking you, or someone you can add. */
+export type Friendship = 'friend' | 'sent' | 'asked' | 'add';
 
 /** open: listed in the lobby, anyone can sit. private: listed, but strangers must ask the host. quick: a quick-match table that starts by itself. */
 export type Visibility = 'open' | 'private' | 'quick';

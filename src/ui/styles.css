@@ -3797,8 +3797,49 @@ html {
 .befriend:hover {
   transform: scale(1.15);
 }
+.befriend--asked {
+  animation: befriend-pulse 1.6s ease-in-out infinite;
+}
+@keyframes befriend-pulse {
+  50% {
+    transform: scale(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .befriend--asked {
+    animation: none;
+  }
+}
 .seat-befriend {
   margin-left: auto;
+}
+.seat-friend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 0.85em;
+  color: var(--accent);
+}
+.seat-befriend.muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Already friends (person) or already asked (tick), next to a name at the table */
+.friend-mark {
+  flex: none;
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+.friend-mark--sent {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* Friend link box */
